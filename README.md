@@ -59,11 +59,6 @@ Check a connection string, see basic details about the server, and run queries f
 | Redis, Upstash | Connection string |
 | Firebase Firestore | Project ID and web API key |
 
-Known limits:
-
-- MySQL connections work, but the server version and table list show as unavailable.
-- The Redis console accepts simple commands such as `GET`, `SET` and `KEYS`, but not ones like `HGETALL`.
-
 Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and there is no confirmation step.
 
 ## Security
