@@ -3,7 +3,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
 import DbTester from './components/DbTester';
-import { parseGraphqlVariables } from './utils/graphql';
+import { sendRequest } from './utils/sendRequest';
 import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
 
 function App() {
@@ -127,17 +127,10 @@ function App() {
     localStorage.setItem('webpostman_history', JSON.stringify(newHistory));
   };
 
-  const addToHistory = (reqMethod, reqUrl, reqHeaders, reqQueryParams, reqBody, reqBodyType, reqGraphqlQuery, reqGraphqlVariables) => {
+  const addToHistory = (request) => {
     const newItem = {
+      ...request,
       id: Date.now().toString(),
-      method: reqMethod,
-      url: reqUrl,
-      headers: reqHeaders,
-      queryParams: reqQueryParams,
-      requestBody: reqBody,
-      bodyType: reqBodyType,
-      graphqlQuery: reqGraphqlQuery,
-      graphqlVariables: reqGraphqlVariables,
       timestamp: new Date().toLocaleTimeString()
     };
     const updatedHistory = [newItem, ...history.slice(0, 49)];
@@ -203,8 +196,7 @@ function App() {
 
   // Header & Param handlers
   const handleHeaderChange = (index, field, value) => {
-    const newHeaders = [...headers];
-    newHeaders[index][field] = value;
+    const newHeaders = headers.map((row, i) => (i === index ? { ...row, [field]: value } : row));
     setHeaders(newHeaders);
   };
 
@@ -218,8 +210,7 @@ function App() {
   };
 
   const handleParamChange = (index, field, value) => {
-    const newParams = [...queryParams];
-    newParams[index][field] = value;
+    const newParams = queryParams.map((row, i) => (i === index ? { ...row, [field]: value } : row));
     setQueryParams(newParams);
     updateUrlWithParams(newParams);
   };
@@ -236,18 +227,11 @@ function App() {
   };
 
   // Collection Handlers
-  const saveRequestToCollection = (name, state) => {
+  const saveRequestToCollection = (name, request) => {
     const newItem = {
+      ...request,
       id: Date.now().toString(),
       name,
-      method: state.method,
-      url: state.url,
-      headers: state.headers,
-      queryParams: state.queryParams,
-      requestBody: state.requestBody,
-      bodyType: state.bodyType,
-      graphqlQuery: state.graphqlQuery,
-      graphqlVariables: state.graphqlVariables,
       timestamp: new Date().toLocaleTimeString()
     };
     const updatedCollections = [newItem, ...collections];
@@ -287,134 +271,31 @@ function App() {
     }
   };
 
+  // Everything that is sent, and saved to history and collections
+  const currentRequestState = {
+    method,
+    url,
+    headers,
+    queryParams,
+    requestBody,
+    bodyType,
+    graphqlQuery,
+    graphqlVariables
+  };
+
   // Execute API Request
   const handleSendRequest = async () => {
-    if (!url) {
-      setError('Please enter a valid URL');
-      return;
-    }
-
-    const parsedGraphql = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
-    if (bodyType === 'graphql' && parsedGraphql.error && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      setError(`${parsedGraphql.error}. The request was not sent.`);
-      return;
-    }
-
     setIsLoading(true);
     setError(null);
     setResponse(null);
 
-    const resolvedUrl = resolveEnvVars(url);
-    const resolvedBody = resolveEnvVars(requestBody);
-
-    const reqHeaders = {};
-    headers.forEach(h => {
-      if (h.active && h.key) {
-        reqHeaders[h.key] = resolveEnvVars(h.value);
-      }
-    });
-
-    if (bodyType === 'graphql') {
-      reqHeaders['Content-Type'] = 'application/json';
-    }
-
-    if (proxyEnabled) {
-      try {
-        const payload = {
-          url: resolvedUrl,
-          method,
-          headers: reqHeaders,
-        };
-
-        if (bodyType === 'graphql') {
-          payload.body = {
-            query: resolveEnvVars(graphqlQuery),
-            variables: parsedGraphql.variables
-          };
-        } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && bodyType !== 'none') {
-          try {
-            payload.body = bodyType === 'json' ? JSON.parse(resolvedBody) : resolvedBody;
-          } catch (e) {
-            payload.body = resolvedBody;
-          }
-        }
-
-        const res = await fetch('http://localhost:3010/proxy', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(payload)
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.message || errData.error || 'Proxy server returned an error');
-        }
-
-        const data = await res.json();
-        setResponse(data);
-        addToHistory(method, url, headers, queryParams, requestBody, bodyType, graphqlQuery, graphqlVariables);
-      } catch (err) {
-        setError(err.message || 'Failed to communicate with the proxy server. Make sure it is running.');
-      } finally {
-        setIsLoading(false);
-      }
-    } else {
-      try {
-        const fetchOptions = {
-          method,
-          headers: reqHeaders,
-        };
-
-        if (bodyType === 'graphql') {
-          fetchOptions.body = JSON.stringify({
-            query: resolveEnvVars(graphqlQuery),
-            variables: parsedGraphql.variables
-          });
-        } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && bodyType !== 'none') {
-          fetchOptions.body = resolvedBody;
-        }
-
-        const startTime = Date.now();
-        const res = await fetch(resolvedUrl, fetchOptions);
-        const duration = Date.now() - startTime;
-
-        const contentType = res.headers.get('content-type') || '';
-        let responseData;
-        let isJson = false;
-
-        if (contentType.includes('application/json')) {
-          try {
-            responseData = await res.json();
-            isJson = true;
-          } catch (e) {
-            responseData = await res.text();
-          }
-        } else {
-          responseData = await res.text();
-        }
-
-        const resHeaders = {};
-        res.headers.forEach((value, key) => {
-          resHeaders[key] = value;
-        });
-
-        setResponse({
-          status: res.status,
-          statusText: res.statusText,
-          headers: resHeaders,
-          data: responseData,
-          isJson,
-          time: duration,
-          size: JSON.stringify(responseData).length
-        });
-        addToHistory(method, url, headers, queryParams, requestBody, bodyType, graphqlQuery, graphqlVariables);
-      } catch (err) {
-        setError(`CORS / Network Error: Direct request failed. ${err.message}. Try turning on Proxy Mode.`);
-      } finally {
-        setIsLoading(false);
-      }
+    try {
+      setResponse(await sendRequest(currentRequestState, { resolveEnvVars, proxyEnabled }));
+      addToHistory(currentRequestState);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -525,17 +406,6 @@ function App() {
     } finally {
       setDbQueryLoading(false);
     }
-  };
-
-  const currentRequestState = {
-    method,
-    url,
-    headers,
-    queryParams,
-    requestBody,
-    bodyType,
-    graphqlQuery,
-    graphqlVariables
   };
 
   return (
