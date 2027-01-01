@@ -44,6 +44,7 @@ Without the proxy server, the web app still loads, but the database tester does 
 - See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
 - Copy the request as `fetch`, Axios, Python or cURL code.
 - Add tests to a request in its **Tests** tab: check the status code, a JSON value (such as `data.items[0].id`), the body text, a header or the response time. They run every time you click **Send** and are saved with the request.
+- Run every saved request with **Run All** in the Collections tab and get a pass/fail report. Requests are sent for real, one at a time, oldest saved first. Search first to run only the matching ones. A request without tests passes if its status is below 400.
 - Define environments with variables, and use them in requests as `{{variable_name}}`.
 - Reopen any of the last 50 requests from the history, or save requests to your collections. The save icon on the request you have open updates it in place.
 - Export and import history, collections and environments as a JSON file.

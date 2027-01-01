@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { History, FolderHeart, Trash2, Search, Download, Upload, Plus, Play, Save, X } from 'lucide-react';
+import { History, FolderHeart, Trash2, Search, Download, Upload, Plus, Play, ListChecks, Save, X } from 'lucide-react';
 
 function Sidebar({
   history,
@@ -9,6 +9,9 @@ function Sidebar({
   saveRequestToCollection,
   updateRequestInCollection,
   loadedCollectionId,
+  runCollection,
+  runReport,
+  showRunReport,
   deleteRequestFromCollection,
   currentRequestState,
   importData,
@@ -160,6 +163,30 @@ function Sidebar({
                   Save
                 </button>
               </form>
+            )}
+
+            {(filteredCollections.length > 0 || runReport) && (
+              <div className="run-bar">
+                {filteredCollections.length > 0 && (
+                  <button
+                    onClick={() => runCollection(filteredCollections)}
+                    disabled={Boolean(runReport?.running)}
+                    className="btn-add-collection-toggle"
+                    title="Send these requests one by one and check their tests"
+                  >
+                    <Play style={{ width: '0.875rem', height: '0.875rem' }} />
+                    <span>
+                      {runReport?.running ? 'Running...' : searchQuery ? `Run Matching (${filteredCollections.length})` : `Run All (${filteredCollections.length})`}
+                    </span>
+                  </button>
+                )}
+                {runReport && showRunReport && (
+                  <button onClick={showRunReport} className="btn-add-collection-toggle">
+                    <ListChecks style={{ width: '0.875rem', height: '0.875rem' }} />
+                    <span>View Report</span>
+                  </button>
+                )}
+              </div>
             )}
 
             {filteredCollections.length === 0 ? (

@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
+import CollectionRunner from './components/CollectionRunner';
 import DbTester from './components/DbTester';
 import { sendRequest } from './utils/sendRequest';
 import { runResponseTests } from './utils/responseTests';
+import { useCollectionRunner } from './utils/useCollectionRunner';
 import ConfirmQueryDialog from './components/ConfirmQueryDialog';
 import { findDestructiveOperations } from './utils/destructiveQuery';
 import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
@@ -152,6 +154,7 @@ function App() {
 
   // Load request details
   const loadRequest = (item) => {
+    setShowRunner(false);
     setLoadedCollectionId(collections.some(saved => saved.id === item.id) ? item.id : null);
     setTests(Array.isArray(item.tests) ? item.tests : []);
     setMethod(item.method);
@@ -300,6 +303,24 @@ function App() {
     graphqlQuery,
     graphqlVariables,
     tests
+  };
+
+  // Collection Runner
+  const runner = useCollectionRunner({
+    send: (request, signal) => sendRequest(request, { resolveEnvVars, proxyEnabled, signal }),
+    resolveEnvVars
+  });
+  const [showRunner, setShowRunner] = useState(false);
+
+  // Collections list the newest first. Run the oldest first, in the order they were saved.
+  const runCollection = (requests) => {
+    setShowRunner(true);
+    runner.run([...requests].reverse());
+  };
+
+  const runCollectionAgain = () => {
+    const ids = new Set(runner.report.results.map(r => r.request.id));
+    runCollection(collections.filter(item => ids.has(item.id)));
   };
 
   // Execute API Request
@@ -469,6 +490,9 @@ function App() {
             saveRequestToCollection={saveRequestToCollection}
             updateRequestInCollection={updateRequestInCollection}
             loadedCollectionId={loadedCollectionId}
+            runCollection={runCollection}
+            runReport={runner.report}
+            showRunReport={showRunner ? null : () => setShowRunner(true)}
             deleteRequestFromCollection={deleteRequestFromCollection}
             currentRequestState={currentRequestState}
             importData={importData}
@@ -476,7 +500,13 @@ function App() {
           />
 
           {/* Work Area */}
-          <ApiTester
+          {showRunner && runner.report ? <CollectionRunner
+            report={runner.report}
+            onRunAgain={runCollectionAgain}
+            onStop={runner.stop}
+            onClose={runner.close}
+            onOpenRequest={(request) => loadRequest(collections.find(item => item.id === request.id) || request)}
+          /> : <ApiTester
             method={method}
             setMethod={setMethod}
             url={url}
@@ -510,7 +540,7 @@ function App() {
             handleSendRequest={handleSendRequest}
             parseUrlParams={parseUrlParams}
             resolveEnvVars={resolveEnvVars}
-          />
+          />}
         </div>
       ) : (
         <DbTester

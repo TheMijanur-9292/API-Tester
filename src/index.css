@@ -2227,3 +2227,123 @@ body {
 .light-mode .confirm-query-dialog::backdrop {
   background: rgba(0, 0, 0, 0.45);
 }
+
+/* Collection runner */
+.run-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.run-bar button {
+  flex: 1;
+  justify-content: center;
+  padding: 0.5rem;
+  font-size: 0.7rem;
+}
+
+.run-bar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.run-header {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.run-header .response-meta {
+  flex: 1;
+}
+
+.run-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.run-button-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.run-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.run-result {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border-primary);
+}
+
+.run-result-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.75rem;
+}
+
+.run-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.run-passed {
+  color: #10b981;
+}
+
+.run-failed {
+  color: #ef4444;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.run-spinning {
+  animation: spin 1s linear infinite;
+}
+
+.run-name {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.run-name:hover {
+  text-decoration: underline;
+}
+
+.run-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.run-meta {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.run-result .test-results,
+.run-note {
+  margin: 0.5rem 0 0 1.625rem;
+}
+
+.run-note {
+  font-size: 0.75rem;
+}
+
+.run-note:not(.run-failed) {
+  color: var(--text-muted);
+}
