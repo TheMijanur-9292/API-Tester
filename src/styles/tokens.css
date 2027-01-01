@@ -1,0 +1,81 @@
+/* Design tokens. Every colour, size and radius in the app comes from here. */
+:root {
+  color-scheme: dark;
+
+  --font-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1.0625rem;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --control: 32px;
+  --topbar: 48px;
+  --sidebar: 272px;
+
+  --bg: #17181a;
+  --bg-subtle: #1c1d20;
+  --bg-raised: #232528;
+  --bg-hover: #26282c;
+  --bg-selected: #2b2e33;
+  --line: #2e3035;
+  --line-strong: #44474e;
+
+  --ink: #e8e8e6;
+  --ink-2: #a9acb2;
+  --ink-3: #868a91;
+
+  --accent: #2b6cd9;
+  --accent-hover: #3a7ae6;
+  --accent-ink: #8ab6ff;
+  --on-accent: #ffffff;
+  --focus: #6ea4fb;
+
+  --green: #63c08a;
+  --amber: #d9a441;
+  --red: #f0857d;
+  --violet: #b79cf0;
+  --green-bg: #1b2c23;
+  --amber-bg: #2f2819;
+  --red-bg: #351f1f;
+  --red-solid: #c43d35;
+
+  --overlay: rgb(0 0 0 / 0.55);
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+}
+
+:root.light-mode {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --bg-subtle: #f8f8f6;
+  --bg-raised: #ffffff;
+  --bg-hover: #f1f1ee;
+  --bg-selected: #e9eaec;
+  --line: #e4e4df;
+  --line-strong: #c3c4c0;
+
+  --ink: #1b1c1f;
+  --ink-2: #555960;
+  --ink-3: #6c7077;
+
+  --accent: #1f5fcc;
+  --accent-hover: #184fae;
+  --accent-ink: #1a56bd;
+  --focus: #1f5fcc;
+
+  --green: #1a7a45;
+  --amber: #8a5a00;
+  --red: #b8322a;
+  --violet: #6b46c1;
+  --green-bg: #e9f5ee;
+  --amber-bg: #fbf3df;
+  --red-bg: #fcedeb;
+  --red-solid: #b8322a;
+
+  --overlay: rgb(20 22 26 / 0.35);
+  --shadow: 0 12px 40px rgb(20 22 26 / 0.16);
+}

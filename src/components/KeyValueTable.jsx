@@ -1,4 +1,3 @@
-import React from 'react';
 import { X, Plus } from 'lucide-react';
 
 function KeyValueTable({
@@ -8,43 +7,58 @@ function KeyValueTable({
   onRemove,
   placeholderKey = 'Key',
   placeholderValue = 'Value',
-  buttonText = 'Add Row'
+  buttonText = 'Add row',
+  canDisable = true
 }) {
+  const layout = canDisable ? '' : 'no-check';
+
   return (
-    <div className="space-y-3">
-      {rows.map((row, index) => (
-        <div key={index} className="kv-row">
-          <input
-            type="checkbox"
-            checked={row.active}
-            onChange={(e) => onChange(index, 'active', e.target.checked)}
-            className="kv-checkbox"
-          />
-          <input
-            type="text"
-            placeholder={placeholderKey}
-            value={row.key}
-            onChange={(e) => onChange(index, 'key', e.target.value)}
-            className="kv-input input-field mono-font"
-          />
-          <input
-            type="text"
-            placeholder={placeholderValue}
-            value={row.value}
-            onChange={(e) => onChange(index, 'value', e.target.value)}
-            className="kv-input input-field mono-font"
-          />
-          <button
-            onClick={() => onRemove(index)}
-            className="btn-remove-row"
-            type="button"
-          >
-            <X style={{ width: '1rem', height: '1rem' }} />
-          </button>
+    <div>
+      <div className="kv">
+        <div className={`kv-row kv-head ${layout}`} aria-hidden="true">
+          {canDisable && <span />}
+          <span>{placeholderKey}</span>
+          <span>{placeholderValue}</span>
         </div>
-      ))}
-      <button onClick={onAdd} className="btn-add-row" type="button">
-        <Plus style={{ width: '0.875rem', height: '0.875rem' }} />
+        {rows.map((row, index) => (
+          <div key={index} className={`kv-row ${layout} ${canDisable && !row.active ? 'is-off' : ''}`}>
+            {canDisable && (
+              <input
+                type="checkbox"
+                checked={row.active}
+                onChange={(e) => onChange(index, 'active', e.target.checked)}
+                aria-label={`Use ${row.key || 'this row'}`}
+              />
+            )}
+            <input
+              type="text"
+              value={row.key}
+              onChange={(e) => onChange(index, 'key', e.target.value)}
+              className="input"
+              aria-label={placeholderKey}
+              spellCheck={false}
+            />
+            <input
+              type="text"
+              value={row.value}
+              onChange={(e) => onChange(index, 'value', e.target.value)}
+              className="input"
+              aria-label={placeholderValue}
+              spellCheck={false}
+            />
+            <button
+              type="button"
+              onClick={() => onRemove(index)}
+              className="btn btn-quiet btn-icon btn-sm is-danger"
+              aria-label={`Remove ${row.key || 'this row'}`}
+            >
+              <X />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={onAdd} className="btn btn-quiet btn-sm kv-add">
+        <Plus />
         {buttonText}
       </button>
     </div>
