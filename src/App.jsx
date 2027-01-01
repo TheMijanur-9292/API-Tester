@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
 import CollectionRunner from './components/CollectionRunner';
 import DbTester from './components/DbTester';
+import { EMPTY_AUTH } from './utils/auth';
 import { sendRequest } from './utils/sendRequest';
 import { runResponseTests } from './utils/responseTests';
 import { useCollectionRunner } from './utils/useCollectionRunner';
@@ -19,6 +20,7 @@ function App() {
   const [queryParams, setQueryParams] = useState([{ key: '', value: '', active: true }]);
   const [requestBody, setRequestBody] = useState('{\n  "title": "foo",\n  "body": "bar",\n  "userId": 1\n}');
   const [bodyType, setBodyType] = useState('json'); // 'json', 'raw', 'graphql', 'none'
+  const [auth, setAuth] = useState(EMPTY_AUTH);
 
   // GraphQL Specific States
   const [graphqlQuery, setGraphqlQuery] = useState('query GetTodo {\n  todo(id: 1) {\n    id\n    title\n    completed\n  }\n}');
@@ -70,7 +72,7 @@ function App() {
   const [loadedCollectionId, setLoadedCollectionId] = useState(null); // saved request open in the editor
 
   // UI Tabs
-  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'headers', 'body', 'tests'
+  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'auth', 'headers', 'body', 'tests'
   const [activeResTab, setActiveResTab] = useState('body'); // 'body', 'headers', 'tests'
 
   // Response & Loading States
@@ -169,6 +171,7 @@ function App() {
     } else {
       parseUrlParams(item.url);
     }
+    setAuth({ ...EMPTY_AUTH, ...item.auth });
     if (item.requestBody !== undefined) {
       setRequestBody(item.requestBody);
     }
@@ -300,6 +303,7 @@ function App() {
     queryParams,
     requestBody,
     bodyType,
+    auth,
     graphqlQuery,
     graphqlVariables,
     tests
@@ -523,6 +527,9 @@ function App() {
             setRequestBody={setRequestBody}
             bodyType={bodyType}
             setBodyType={setBodyType}
+            auth={auth}
+            setAuth={setAuth}
+            currentRequestState={currentRequestState}
             graphqlQuery={graphqlQuery}
             setGraphqlQuery={setGraphqlQuery}
             graphqlVariables={graphqlVariables}

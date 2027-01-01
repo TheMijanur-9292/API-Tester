@@ -1,3 +1,4 @@
+import { resolveAuth } from './auth.js';
 import { parseGraphqlVariables } from './graphql.js';
 
 const PROXY_URL = 'http://localhost:3010/proxy';
@@ -5,7 +6,7 @@ const PROXY_URL = 'http://localhost:3010/proxy';
 export const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 // Turn a request, as kept in history and collections, into what goes on the wire:
-// {{variables}} filled in and the body serialized.
+// {{variables}} filled in, auth added and the body serialized.
 // Throws an Error with a message for the user if the request cannot be sent.
 export function prepareRequest(request, resolveEnvVars) {
   // Imported and older saved requests may lack some fields
@@ -30,7 +31,10 @@ export function prepareRequest(request, resolveEnvVars) {
     setHeader(headers, 'Content-Type', 'application/json');
   }
 
-  return { method, url: resolveEnvVars(request.url), headers, body };
+  const auth = resolveAuth(request.auth, resolveEnvVars(request.url), resolveEnvVars);
+  if (auth.header) setHeader(headers, ...auth.header);
+
+  return { method, url: auth.url, headers, body };
 }
 
 // Header names are case-insensitive, so replace any spelling the user typed

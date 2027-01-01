@@ -42,6 +42,7 @@ Without the proxy server, the web app still loads, but the database tester does 
 - Send GET, POST, PUT, DELETE, PATCH, HEAD and OPTIONS requests with custom headers and query parameters.
 - Send JSON, raw text or GraphQL bodies (POST, PUT, PATCH and DELETE only).
 - See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
+- Add a Bearer token, a username and password (Basic auth) or an API key in the **Auth** tab, without writing the header yourself.
 - Copy the request as `fetch`, Axios, Python or cURL code.
 - Add tests to a request in its **Tests** tab: check the status code, a JSON value (such as `data.items[0].id`), the body text, a header or the response time. They run every time you click **Send** and are saved with the request.
 - Run every saved request with **Run All** in the Collections tab and get a pass/fail report. Requests are sent for real, one at a time, oldest saved first. Search first to run only the matching ones. A request without tests passes if its status is below 400.
@@ -72,7 +73,7 @@ Other writes, such as `INSERT`, `UPDATE ... WHERE` and Redis `SET`, run straight
 ## Security
 
 - **Keep the proxy server on your own machine.** It listens on `127.0.0.1` only and refuses requests from any origin other than the web app, but it has no login, so other programs on your machine can still use it. It blocks cloud metadata addresses by name, including in redirects, but does not check what address a domain name points to.
-- History, collections and environments are stored unencrypted in the browser's local storage, including any tokens in them. Exported files contain the same data, so take care when sharing them.
+- History, collections and environments are stored unencrypted in the browser's local storage, including any tokens and passwords in them. Exported files contain the same data, so take care when sharing them.
 - Connections to Supabase and Neon are encrypted, but the server's certificate is not verified.
 
 ## Configuration
@@ -98,7 +99,7 @@ Other writes, such as `INSERT`, `UPDATE ... WHERE` and Redis `SET`, run straight
 server.js              Proxy server: /status, /proxy, /test-db and /query-db
 src/App.jsx            App state, request sending and local storage
 src/components/        Header, sidebar, API tester and database tester
-src/utils/             Request sending, response tests, destructive query check, and URL, GraphQL and Redis helpers
+src/utils/             Request sending, auth, code snippets, response tests, destructive query check, and URL, GraphQL and Redis helpers
 vite.config.js         Web app dev server settings
 ```
 

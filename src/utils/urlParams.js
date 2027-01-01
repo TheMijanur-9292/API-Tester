@@ -36,3 +36,9 @@ export const buildUrlWithParams = (urlStr, paramsList) => {
     .join('&');
   return base + (query ? `?${query}` : '') + hash;
 };
+
+export const appendQueryParam = (urlStr, key, value) => {
+  const { base, query, hash } = splitUrl(urlStr);
+  const param = `${encodePart(key)}=${encodePart(value)}`;
+  return `${base}?${query ? `${query}&` : ''}${param}${hash}`;
+};
