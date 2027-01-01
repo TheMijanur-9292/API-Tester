@@ -5,6 +5,8 @@ import ApiTester from './components/ApiTester';
 import CollectionRunner from './components/CollectionRunner';
 import DbTester from './components/DbTester';
 import { EMPTY_AUTH } from './utils/auth';
+import { pruneFiles } from './utils/fileStore';
+import { EMPTY_FORM_ROW } from './utils/formData';
 import { sendRequest } from './utils/sendRequest';
 import { runResponseTests } from './utils/responseTests';
 import { useCollectionRunner } from './utils/useCollectionRunner';
@@ -19,7 +21,8 @@ function App() {
   const [headers, setHeaders] = useState([{ key: 'Content-Type', value: 'application/json', active: true }]);
   const [queryParams, setQueryParams] = useState([{ key: '', value: '', active: true }]);
   const [requestBody, setRequestBody] = useState('{\n  "title": "foo",\n  "body": "bar",\n  "userId": 1\n}');
-  const [bodyType, setBodyType] = useState('json'); // 'json', 'raw', 'graphql', 'none'
+  const [bodyType, setBodyType] = useState('json'); // 'json', 'raw', 'graphql', 'form-data', 'none'
+  const [formData, setFormData] = useState([EMPTY_FORM_ROW]);
   const [auth, setAuth] = useState(EMPTY_AUTH);
 
   // GraphQL Specific States
@@ -128,6 +131,12 @@ function App() {
     checkProxyStatus();
   }, []);
 
+  // Uploaded files outlive the history entries that used them, so clean up once per visit
+  useEffect(() => {
+    pruneFiles([...history, ...collections]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Keep checking proxy status every 10 seconds
   useEffect(() => {
     const interval = setInterval(checkProxyStatus, 10000);
@@ -172,6 +181,7 @@ function App() {
       parseUrlParams(item.url);
     }
     setAuth({ ...EMPTY_AUTH, ...item.auth });
+    setFormData(item.formData?.length ? item.formData : [EMPTY_FORM_ROW]);
     if (item.requestBody !== undefined) {
       setRequestBody(item.requestBody);
     }
@@ -303,6 +313,7 @@ function App() {
     queryParams,
     requestBody,
     bodyType,
+    formData,
     auth,
     graphqlQuery,
     graphqlVariables,
@@ -527,6 +538,8 @@ function App() {
             setRequestBody={setRequestBody}
             bodyType={bodyType}
             setBodyType={setBodyType}
+            formData={formData}
+            setFormData={setFormData}
             auth={auth}
             setAuth={setAuth}
             currentRequestState={currentRequestState}

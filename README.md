@@ -40,7 +40,7 @@ Without the proxy server, the web app still loads, but the database tester does 
 ### API Tester
 
 - Send GET, POST, PUT, DELETE, PATCH, HEAD and OPTIONS requests with custom headers and query parameters.
-- Send JSON, raw text or GraphQL bodies (POST, PUT, PATCH and DELETE only).
+- Send JSON, raw text, GraphQL or form-data bodies (POST, PUT, PATCH and DELETE only). Form-data fields can be text or files, up to 100 MB in total through the proxy.
 - See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
 - Add a Bearer token, a username and password (Basic auth) or an API key in the **Auth** tab, without writing the header yourself.
 - Copy the request as `fetch`, Axios, Python or cURL code.
@@ -74,13 +74,14 @@ Other writes, such as `INSERT`, `UPDATE ... WHERE` and Redis `SET`, run straight
 
 - **Keep the proxy server on your own machine.** It listens on `127.0.0.1` only and refuses requests from any origin other than the web app, but it has no login, so other programs on your machine can still use it. It blocks cloud metadata addresses by name, including in redirects, but does not check what address a domain name points to.
 - History, collections and environments are stored unencrypted in the browser's local storage, including any tokens and passwords in them. Exported files contain the same data, so take care when sharing them.
+- Files you choose for a form-data body are kept in the browser (IndexedDB) while a request in the history or a collection uses them, so it can be sent again. They are not part of an export.
 - Connections to Supabase and Neon are encrypted, but the server's certificate is not verified.
 
 ## Configuration
 
 - The web app's port is set in `vite.config.js`. It does not fall back to another port if 3049 is in use. If you change it, also update `ALLOWED_ORIGINS` in `server.js`, or the proxy server will refuse the app.
 - The proxy server reads its port from the `PORT` environment variable and defaults to 3010. The web app always calls `http://localhost:3010`, so if you change the port, also update the addresses in `src/App.jsx`.
-- Proxied API requests time out after 15 seconds.
+- Proxied API requests time out after 15 seconds, or 2 minutes for form-data.
 
 ## Scripts
 

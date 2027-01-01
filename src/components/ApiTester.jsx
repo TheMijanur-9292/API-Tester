@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Send, Loader2, Copy, Check, ShieldAlert, Code } from 'lucide-react';
 import AuthForm from './AuthForm';
+import FormDataTable from './FormDataTable';
 import KeyValueTable from './KeyValueTable';
 import { AUTH_TYPES } from '../utils/auth';
 import TestsEditor from './TestsEditor';
@@ -79,6 +80,8 @@ function ApiTester({
   setRequestBody,
   bodyType,
   setBodyType,
+  formData,
+  setFormData,
   auth,
   setAuth,
   currentRequestState,
@@ -304,9 +307,9 @@ function ApiTester({
           {/* Body Tab */}
           {activeReqTab === 'body' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && (
             <div className="space-y-4">
-              <div className="body-format-bar">
+              <div className="body-format-bar" style={{ flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '11px', color: '#475569', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Format:</span>
-                {['json', 'raw', 'graphql', 'none'].map((fmt) => (
+                {['json', 'raw', 'form-data', 'graphql', 'none'].map((fmt) => (
                   <label key={fmt} className="radio-label">
                     <input
                       type="radio"
@@ -353,6 +356,8 @@ function ApiTester({
                     )}
                   </div>
                 </div>
+              ) : bodyType === 'form-data' ? (
+                <FormDataTable rows={formData} setRows={setFormData} />
               ) : (
                 bodyType !== 'none' && (
                   <div className="body-textarea-container">

@@ -600,6 +600,46 @@ body {
   color: #6EE7B7;
 }
 
+/* Form-data Body */
+.form-type-select {
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.file-picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-picker-size {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.file-picker:focus-within {
+  border-color: #10B981;
+}
+
+/* Covers the label invisibly, so it stays reachable by keyboard and accepts drops */
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 /* Auth Form */
 .auth-field {
   max-width: 32rem;
