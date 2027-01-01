@@ -1,16 +1,100 @@
-# React + Vite
+# API Tester (WebPostman)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A browser-based tool for testing HTTP APIs and database connections, meant to run on your own machine. The app calls itself **WebPostman** in its header.
 
-Currently, two official plugins are available:
+It has two parts, and you need both running:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Part | Command | Address | What it does |
+| --- | --- | --- | --- |
+| Web app | `npm run dev` | http://localhost:3049 | The React interface you use in the browser |
+| Proxy server | `npm run proxy` | http://localhost:3010 | Sends API requests without CORS limits and connects to databases |
 
-## React Compiler
+## Getting started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+You need Node.js 20.19+, 22.13+, or 24+.
 
-## Expanding the ESLint configuration
+```bash
+git clone https://github.com/TheMijanur-9292/API-Tester.git
+cd API-Tester
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Start the proxy server in one terminal:
+
+```bash
+npm run proxy
+```
+
+Start the web app in a second terminal:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3049. The **Proxy** indicator in the header should read **Online**.
+
+Without the proxy server, the web app still loads, but the database tester does not work and API requests fail unless you switch the **Proxy** button off. With it off, the browser sends requests directly, so only APIs that allow cross-origin requests will respond.
+
+## Features
+
+### API Tester
+
+- Send GET, POST, PUT, DELETE, PATCH, HEAD and OPTIONS requests with custom headers and query parameters.
+- Send JSON, raw text or GraphQL bodies (POST, PUT, PATCH and DELETE only).
+- See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
+- Copy the request as `fetch`, Axios, Python or cURL code.
+- Define environments with variables, and use them in requests as `{{variable_name}}`.
+- Reopen any of the last 50 requests from the history, or save requests to your collections.
+- Export and import history, collections and environments as a JSON file.
+
+### Cloud DB Tester
+
+Check a connection string, see basic details about the server, and run queries from a console.
+
+| Provider | Connects with |
+| --- | --- |
+| MongoDB Atlas | Connection string |
+| PostgreSQL, Supabase, Neon | Connection string |
+| MySQL, PlanetScale | Connection string |
+| Redis, Upstash | Connection string |
+| Firebase Firestore | Project ID and web API key |
+
+Known limits:
+
+- MySQL connections work, but the server version and table list show as unavailable.
+- The Redis console accepts simple commands such as `GET`, `SET` and `KEYS`, but not ones like `HGETALL`.
+
+Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and there is no confirmation step.
+
+## Security
+
+- **Keep the proxy server on your own machine.** It has no login, accepts requests from any origin, and will fetch URLs and run database queries for anyone who can reach port 3010. It only blocks cloud metadata addresses.
+- History, collections and environments are stored unencrypted in the browser's local storage, including any tokens in them. Exported files contain the same data, so take care when sharing them.
+- Connections to Supabase and Neon are encrypted, but the server's certificate is not verified.
+
+## Configuration
+
+- The web app's port is set in `vite.config.js`. It does not fall back to another port if 3049 is in use.
+- The proxy server reads its port from the `PORT` environment variable and defaults to 3010. The web app always calls `http://localhost:3010`, so if you change the port, also update the addresses in `src/App.jsx`.
+- Proxied API requests time out after 15 seconds.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the web app with hot reload |
+| `npm run proxy` | Starts the proxy server |
+| `npm run build` | Builds the web app into `dist/` |
+| `npm run preview` | Serves the built web app locally (the proxy server is still needed) |
+| `npm run lint` | Runs ESLint |
+
+## Project structure
+
+```
+server.js              Proxy server: /status, /proxy, /test-db and /query-db
+src/App.jsx            App state, request sending and local storage
+src/components/        Header, sidebar, API tester and database tester
+vite.config.js         Web app dev server settings
+```
+
+Built with React, Vite and Express.
