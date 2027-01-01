@@ -375,6 +375,10 @@ input[type='radio'] {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 36px;
 }
 
+.kv-row.has-type {
+  grid-template-columns: 36px minmax(0, 2fr) 76px minmax(0, 3fr) 36px;
+}
+
 .kv-row + .kv-row {
   border-top: 1px solid var(--line);
 }
@@ -407,6 +411,45 @@ input[type='radio'] {
 
 .kv-row .btn {
   justify-self: center;
+}
+
+.kv-row select.input {
+  width: 100%;
+  font-family: var(--font-ui);
+}
+
+.file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.file-picker:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.file-picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-picker-size {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Covers the label invisibly, so it stays reachable by keyboard and accepts drops */
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .kv-head {

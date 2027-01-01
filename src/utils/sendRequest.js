@@ -1,4 +1,5 @@
 import { resolveAuth } from './auth.js';
+import { buildFormData, encodeFormForProxy, resolveFormRows } from './formData.js';
 import { parseGraphqlVariables } from './graphql.js';
 
 const PROXY_URL = 'http://localhost:3010/proxy';
@@ -7,6 +8,7 @@ export const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 // Turn a request, as kept in history and collections, into what goes on the wire:
 // {{variables}} filled in, auth added and the body serialized.
+// A form-data body is returned as `formRows` instead of `body`.
 // Throws an Error with a message for the user if the request cannot be sent.
 export function prepareRequest(request, resolveEnvVars) {
   // Imported and older saved requests may lack some fields
@@ -18,11 +20,16 @@ export function prepareRequest(request, resolveEnvVars) {
   });
 
   let body;
+  let formRows;
   if (BODY_METHODS.includes(method)) {
     if (bodyType === 'graphql') {
       const { variables, error } = parseGraphqlVariables(resolveEnvVars(request.graphqlVariables));
       if (error) throw new Error(`${error}. The request was not sent.`);
       body = JSON.stringify({ query: resolveEnvVars(request.graphqlQuery || ''), variables });
+    } else if (bodyType === 'form-data') {
+      formRows = resolveFormRows(request.formData, resolveEnvVars);
+      // It has to name the boundary, which is only known once the body is written
+      removeHeader(headers, 'Content-Type');
     } else if (bodyType !== 'none') {
       body = resolveEnvVars(request.requestBody || '');
     }
@@ -34,7 +41,7 @@ export function prepareRequest(request, resolveEnvVars) {
   const auth = resolveAuth(request.auth, resolveEnvVars(request.url), resolveEnvVars);
   if (auth.header) setHeader(headers, ...auth.header);
 
-  return { method, url: auth.url, headers, body };
+  return { method, url: auth.url, headers, body, formRows };
 }
 
 // Header names are case-insensitive, so replace any spelling the user typed
@@ -49,13 +56,20 @@ function removeHeader(headers, name) {
   });
 }
 
-async function sendThroughProxy({ method, url, headers, body }, signal) {
+async function sendThroughProxy({ method, url, headers, body, form }, signal) {
+  const payload = { url, method, headers, body };
+  if (form) {
+    const { contentType, bodyBase64 } = await encodeFormForProxy(form);
+    payload.headers = { ...headers, 'Content-Type': contentType };
+    payload.bodyBase64 = bodyBase64;
+  }
+
   let res;
   try {
     res = await fetch(PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, method, headers, body }),
+      body: JSON.stringify(payload),
       signal
     });
   } catch (err) {
@@ -70,10 +84,10 @@ async function sendThroughProxy({ method, url, headers, body }, signal) {
   return res.json();
 }
 
-async function sendDirectly({ method, url, headers, body }, signal) {
+async function sendDirectly({ method, url, headers, body, form }, signal) {
   try {
     const startTime = Date.now();
-    const res = await fetch(url, { method, headers, body, signal });
+    const res = await fetch(url, { method, headers, body: form || body, signal });
     const time = Date.now() - startTime;
 
     let data = await res.text();
@@ -109,5 +123,6 @@ async function sendDirectly({ method, url, headers, body }, signal) {
 export async function sendRequest(request, { resolveEnvVars, proxyEnabled, signal }) {
   if (!request.url) throw new Error('Please enter a valid URL');
   const prepared = prepareRequest(request, resolveEnvVars);
+  if (prepared.formRows) prepared.form = await buildFormData(prepared.formRows);
   return proxyEnabled ? sendThroughProxy(prepared, signal) : sendDirectly(prepared, signal);
 }

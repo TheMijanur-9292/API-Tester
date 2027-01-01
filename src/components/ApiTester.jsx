@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Code, LoaderCircle } from 'lucide-react';
 import AuthForm from './AuthForm';
+import FormDataTable from './FormDataTable';
 import KeyValueTable from './KeyValueTable';
 import TestsEditor from './TestsEditor';
 import ResponsePanel from './ResponsePanel';
@@ -15,6 +16,7 @@ const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'
 const BODY_TYPES = [
   { id: 'json', label: 'JSON' },
   { id: 'raw', label: 'Text' },
+  { id: 'form-data', label: 'Form' },
   { id: 'graphql', label: 'GraphQL' },
   { id: 'none', label: 'None' }
 ];
@@ -36,6 +38,8 @@ function ApiTester({
   setRequestBody,
   bodyType,
   setBodyType,
+  formData,
+  setFormData,
   auth,
   setAuth,
   currentRequestState,
@@ -207,6 +211,8 @@ function ApiTester({
                   spellCheck={false}
                 />
               )}
+
+              {bodyType === 'form-data' && <FormDataTable rows={formData} setRows={setFormData} />}
 
               {bodyType === 'none' && <div className="empty">This request is sent without a body.</div>}
             </div>

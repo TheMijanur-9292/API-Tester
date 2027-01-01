@@ -32,7 +32,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors({ origin: ALLOWED_ORIGINS }));
-app.use(express.json({ limit: '50mb' }));
+// Uploads arrive base64 encoded, so this allows about 100 MB of files
+app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Health check endpoint
@@ -115,15 +116,17 @@ async function safeFetch(urlString, options) {
 
 // Proxy endpoint
 app.post('/proxy', async (req, res) => {
-  const { url, method, headers, body } = req.body;
+  // bodyBase64 carries a body that is not text, such as a file upload
+  const { url, method, headers, body, bodyBase64 } = req.body;
 
   if (!url) {
     return res.status(400).json({ error: 'Target URL is required' });
   }
 
-  // Setup abort controller for timeout (15s)
+  // Setup abort controller for timeout. Uploads get longer, as sending the file counts too
+  const timeoutSeconds = bodyBase64 ? 120 : 15;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
 
   try {
     const fetchOptions = {
@@ -132,8 +135,12 @@ app.post('/proxy', async (req, res) => {
       signal: controller.signal
     };
 
-    if (body && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      fetchOptions.body = typeof body === 'object' ? JSON.stringify(body) : body;
+    if ((body || bodyBase64) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      if (bodyBase64) {
+        fetchOptions.body = Buffer.from(bodyBase64, 'base64');
+      } else {
+        fetchOptions.body = typeof body === 'object' ? JSON.stringify(body) : body;
+      }
     }
 
     const startTime = Date.now();
@@ -189,7 +196,7 @@ app.post('/proxy', async (req, res) => {
     if (error.name === 'AbortError') {
       return res.status(504).json({
         error: 'Gateway Timeout',
-        message: 'Request timed out after 15 seconds.'
+        message: `Request timed out after ${timeoutSeconds} seconds.`
       });
     }
 
