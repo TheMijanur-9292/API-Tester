@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
 import DbTester from './components/DbTester';
 import { sendRequest } from './utils/sendRequest';
+import { runResponseTests } from './utils/responseTests';
 import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
 
 function App() {
@@ -18,6 +19,9 @@ function App() {
   // GraphQL Specific States
   const [graphqlQuery, setGraphqlQuery] = useState('query GetTodo {\n  todo(id: 1) {\n    id\n    title\n    completed\n  }\n}');
   const [graphqlVariables, setGraphqlVariables] = useState('{\n  "id": 1\n}');
+
+  // Checks run against the response, saved with the request
+  const [tests, setTests] = useState([]);
 
   // Environment Variable Profiles States
   // Environment Variable Profiles States
@@ -59,14 +63,16 @@ function App() {
     }
     return [];
   });
+  const [loadedCollectionId, setLoadedCollectionId] = useState(null); // saved request open in the editor
 
   // UI Tabs
-  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'headers', 'body'
-  const [activeResTab, setActiveResTab] = useState('body'); // 'body', 'headers'
+  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'headers', 'body', 'tests'
+  const [activeResTab, setActiveResTab] = useState('body'); // 'body', 'headers', 'tests'
 
   // Response & Loading States
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState(null);
+  const [testResults, setTestResults] = useState([]);
   const [error, setError] = useState(null);
 
   // Cloud Database Tester States
@@ -143,6 +149,8 @@ function App() {
 
   // Load request details
   const loadRequest = (item) => {
+    setLoadedCollectionId(collections.some(saved => saved.id === item.id) ? item.id : null);
+    setTests(Array.isArray(item.tests) ? item.tests : []);
     setMethod(item.method);
     setUrl(item.url);
     if (item.headers) {
@@ -237,6 +245,13 @@ function App() {
     const updatedCollections = [newItem, ...collections];
     setCollections(updatedCollections);
     localStorage.setItem('webpostman_collections', JSON.stringify(updatedCollections));
+    setLoadedCollectionId(newItem.id);
+  };
+
+  const updateRequestInCollection = (id, request) => {
+    const updatedCollections = collections.map(item => (item.id === id ? { ...item, ...request } : item));
+    setCollections(updatedCollections);
+    localStorage.setItem('webpostman_collections', JSON.stringify(updatedCollections));
   };
 
   const deleteRequestFromCollection = (id) => {
@@ -280,7 +295,8 @@ function App() {
     requestBody,
     bodyType,
     graphqlQuery,
-    graphqlVariables
+    graphqlVariables,
+    tests
   };
 
   // Execute API Request
@@ -290,7 +306,9 @@ function App() {
     setResponse(null);
 
     try {
-      setResponse(await sendRequest(currentRequestState, { resolveEnvVars, proxyEnabled }));
+      const data = await sendRequest(currentRequestState, { resolveEnvVars, proxyEnabled });
+      setTestResults(runResponseTests(tests, data, resolveEnvVars));
+      setResponse(data);
       addToHistory(currentRequestState);
     } catch (err) {
       setError(err.message);
@@ -435,6 +453,8 @@ function App() {
             loadRequest={loadRequest}
             collections={collections}
             saveRequestToCollection={saveRequestToCollection}
+            updateRequestInCollection={updateRequestInCollection}
+            loadedCollectionId={loadedCollectionId}
             deleteRequestFromCollection={deleteRequestFromCollection}
             currentRequestState={currentRequestState}
             importData={importData}
@@ -463,6 +483,9 @@ function App() {
             setGraphqlQuery={setGraphqlQuery}
             graphqlVariables={graphqlVariables}
             setGraphqlVariables={setGraphqlVariables}
+            tests={tests}
+            setTests={setTests}
+            testResults={testResults}
             activeReqTab={activeReqTab}
             setActiveReqTab={setActiveReqTab}
             activeResTab={activeResTab}

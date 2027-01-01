@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Send, Loader2, Copy, Check, ShieldAlert, Code, Eye, EyeOff } from 'lucide-react';
 import KeyValueTable from './KeyValueTable';
+import TestsEditor from './TestsEditor';
+import TestResults from './TestResults';
 import { parseGraphqlVariables } from '../utils/graphql';
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
@@ -78,6 +80,9 @@ function ApiTester({
   setGraphqlQuery,
   graphqlVariables,
   setGraphqlVariables,
+  tests,
+  setTests,
+  testResults,
   activeReqTab,
   setActiveReqTab,
   activeResTab,
@@ -313,6 +318,12 @@ function ApiTester({
               Body
             </button>
           )}
+          <button
+            onClick={() => setActiveReqTab('tests')}
+            className={`tab-btn ${activeReqTab === 'tests' ? 'active' : ''}`}
+          >
+            Tests ({tests.filter((t) => t.active).length})
+          </button>
         </div>
 
         <div className="tab-content">
@@ -351,6 +362,9 @@ function ApiTester({
               />
             </div>
           )}
+
+          {/* Tests Tab */}
+          {activeReqTab === 'tests' && <TestsEditor tests={tests} setTests={setTests} />}
 
           {/* Body Tab */}
           {activeReqTab === 'body' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && (
@@ -502,6 +516,17 @@ function ApiTester({
                   >
                     Headers ({Object.keys(response.headers || {}).length})
                   </button>
+                  <button
+                    onClick={() => setActiveResTab('tests')}
+                    className={`response-tab-btn ${activeResTab === 'tests' ? 'active' : ''}`}
+                  >
+                    Test Results
+                    {testResults.length > 0 && (
+                      <span className={`test-count status-indicator ${testResults.every((t) => t.passed) ? 'status-success' : 'status-error'}`}>
+                        {testResults.filter((t) => t.passed).length}/{testResults.length} passed
+                      </span>
+                    )}
+                  </button>
                 </div>
 
                 {/* Sub-tabs for explorer/preview/tree views */}
@@ -539,7 +564,7 @@ function ApiTester({
               </div>
 
               <div className="response-content-wrapper">
-                <button
+                {activeResTab !== 'tests' && <button
                   onClick={() => triggerCopy(
                     activeResTab === 'body'
                       ? (response.isJson ? JSON.stringify(response.data, null, 2) : response.data)
@@ -558,9 +583,13 @@ function ApiTester({
                       <span>Copy</span>
                     </>
                   )}
-                </button>
+                </button>}
 
-                {activeResTab === 'body' ? (
+                {activeResTab === 'tests' ? (
+                  testResults.length > 0
+                    ? <TestResults results={testResults} />
+                    : <p className="tests-hint">No tests ran for this response. Add some in the Tests tab above, then click Send.</p>
+                ) : activeResTab === 'body' ? (
                   jsonExplorerActive && response.isJson ? (
                     <div style={{ overflowY: 'auto', maxHeight: '400px', padding: '0.5rem' }}>
                       <JsonTreeNode label="Root" data={response.data} />

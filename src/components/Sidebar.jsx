@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { History, FolderHeart, Trash2, Search, Download, Upload, Plus, Play, X } from 'lucide-react';
+import { History, FolderHeart, Trash2, Search, Download, Upload, Plus, Play, Save, X } from 'lucide-react';
 
 function Sidebar({
   history,
@@ -7,6 +7,8 @@ function Sidebar({
   loadRequest,
   collections,
   saveRequestToCollection,
+  updateRequestInCollection,
+  loadedCollectionId,
   deleteRequestFromCollection,
   currentRequestState,
   importData,
@@ -178,6 +180,15 @@ function Sidebar({
                     <div className="collection-item-header">
                       <span className="collection-name">{item.name}</span>
                       <div className="collection-actions">
+                        {item.id === loadedCollectionId && (
+                          <button
+                            onClick={() => updateRequestInCollection(item.id, currentRequestState)}
+                            className="btn-collection-action load-btn"
+                            title="Save changes to this request"
+                          >
+                            <Save style={{ width: '0.75rem', height: '0.75rem' }} />
+                          </button>
+                        )}
                         <button
                           onClick={() => loadRequest(item)}
                           className="btn-collection-action load-btn"
