@@ -3,6 +3,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
 import DbTester from './components/DbTester';
+import { parseGraphqlVariables } from './utils/graphql';
 
 function App() {
   // Request States
@@ -125,7 +126,7 @@ function App() {
     localStorage.setItem('webpostman_history', JSON.stringify(newHistory));
   };
 
-  const addToHistory = (reqMethod, reqUrl, reqHeaders, reqQueryParams, reqBody, reqBodyType) => {
+  const addToHistory = (reqMethod, reqUrl, reqHeaders, reqQueryParams, reqBody, reqBodyType, reqGraphqlQuery, reqGraphqlVariables) => {
     const newItem = {
       id: Date.now().toString(),
       method: reqMethod,
@@ -134,6 +135,8 @@ function App() {
       queryParams: reqQueryParams,
       requestBody: reqBody,
       bodyType: reqBodyType,
+      graphqlQuery: reqGraphqlQuery,
+      graphqlVariables: reqGraphqlVariables,
       timestamp: new Date().toLocaleTimeString()
     };
     const updatedHistory = [newItem, ...history.slice(0, 49)];
@@ -163,6 +166,12 @@ function App() {
     }
     if (item.bodyType) {
       setBodyType(item.bodyType);
+    }
+    if (item.graphqlQuery !== undefined) {
+      setGraphqlQuery(item.graphqlQuery);
+    }
+    if (item.graphqlVariables !== undefined) {
+      setGraphqlVariables(item.graphqlVariables);
     }
   };
 
@@ -255,6 +264,8 @@ function App() {
       queryParams: state.queryParams,
       requestBody: state.requestBody,
       bodyType: state.bodyType,
+      graphqlQuery: state.graphqlQuery,
+      graphqlVariables: state.graphqlVariables,
       timestamp: new Date().toLocaleTimeString()
     };
     const updatedCollections = [newItem, ...collections];
@@ -301,6 +312,12 @@ function App() {
       return;
     }
 
+    const parsedGraphql = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
+    if (bodyType === 'graphql' && parsedGraphql.error && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      setError(`${parsedGraphql.error}. The request was not sent.`);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     setResponse(null);
@@ -328,18 +345,10 @@ function App() {
         };
 
         if (bodyType === 'graphql') {
-          try {
-            const parsedVars = JSON.parse(resolveEnvVars(graphqlVariables) || '{}');
-            payload.body = {
-              query: resolveEnvVars(graphqlQuery),
-              variables: parsedVars
-            };
-          } catch (e) {
-            payload.body = {
-              query: resolveEnvVars(graphqlQuery),
-              variables: {}
-            };
-          }
+          payload.body = {
+            query: resolveEnvVars(graphqlQuery),
+            variables: parsedGraphql.variables
+          };
         } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && bodyType !== 'none') {
           try {
             payload.body = bodyType === 'json' ? JSON.parse(resolvedBody) : resolvedBody;
@@ -363,7 +372,7 @@ function App() {
 
         const data = await res.json();
         setResponse(data);
-        addToHistory(method, url, headers, queryParams, requestBody, bodyType);
+        addToHistory(method, url, headers, queryParams, requestBody, bodyType, graphqlQuery, graphqlVariables);
       } catch (err) {
         setError(err.message || 'Failed to communicate with the proxy server. Make sure it is running.');
       } finally {
@@ -377,18 +386,10 @@ function App() {
         };
 
         if (bodyType === 'graphql') {
-          try {
-            const parsedVars = JSON.parse(resolveEnvVars(graphqlVariables) || '{}');
-            fetchOptions.body = JSON.stringify({
-              query: resolveEnvVars(graphqlQuery),
-              variables: parsedVars
-            });
-          } catch (e) {
-            fetchOptions.body = JSON.stringify({
-              query: resolveEnvVars(graphqlQuery),
-              variables: {}
-            });
-          }
+          fetchOptions.body = JSON.stringify({
+            query: resolveEnvVars(graphqlQuery),
+            variables: parsedGraphql.variables
+          });
         } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && bodyType !== 'none') {
           fetchOptions.body = resolvedBody;
         }
@@ -426,7 +427,7 @@ function App() {
           time: duration,
           size: JSON.stringify(responseData).length
         });
-        addToHistory(method, url, headers, queryParams, requestBody, bodyType);
+        addToHistory(method, url, headers, queryParams, requestBody, bodyType, graphqlQuery, graphqlVariables);
       } catch (err) {
         setError(`CORS / Network Error: Direct request failed. ${err.message}. Try turning on Proxy Mode.`);
       } finally {
@@ -550,7 +551,9 @@ function App() {
     headers,
     queryParams,
     requestBody,
-    bodyType
+    bodyType,
+    graphqlQuery,
+    graphqlVariables
   };
 
   return (

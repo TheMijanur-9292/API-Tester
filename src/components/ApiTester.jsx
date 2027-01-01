@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Send, Loader2, Copy, Check, ShieldAlert, Code, Eye, EyeOff } from 'lucide-react';
 import KeyValueTable from './KeyValueTable';
+import { parseGraphqlVariables } from '../utils/graphql';
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
 
@@ -100,10 +101,15 @@ function ApiTester({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Variables are checked after {{placeholders}} are filled in, as they are on send
+  const { variables: parsedVariables, error: parseError } = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
+  const variablesError = bodyType === 'graphql' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? parseError : null;
+
   // Generate Request Code Snippets
   const generateSnippets = () => {
     const resolvedUrl = resolveEnvVars(url) || url;
     const resolvedBody = resolveEnvVars(requestBody) || requestBody;
+    const gqlBody = { query: resolveEnvVars(graphqlQuery), variables: parsedVariables };
     const headersObj = {};
 
     headers.forEach((h) => {
@@ -121,7 +127,6 @@ function ApiTester({
     }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       if (bodyType === 'graphql') {
-        const gqlBody = { query: graphqlQuery, variables: JSON.parse(graphqlVariables || '{}') };
         fetchCode += `  body: JSON.stringify(${JSON.stringify(gqlBody, null, 4).replace(/\n/g, '\n  ')})\n`;
       } else if (bodyType !== 'none') {
         fetchCode += `  body: ${bodyType === 'json' ? `JSON.stringify(${resolvedBody.replace(/\n/g, '\n  ')})` : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
@@ -136,7 +141,6 @@ function ApiTester({
     }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       if (bodyType === 'graphql') {
-        const gqlBody = { query: graphqlQuery, variables: JSON.parse(graphqlVariables || '{}') };
         axiosCode += `  data: ${JSON.stringify(gqlBody, null, 4).replace(/\n/g, '\n  ')}\n`;
       } else if (bodyType !== 'none') {
         axiosCode += `  data: ${bodyType === 'json' ? resolvedBody.replace(/\n/g, '\n  ') : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
@@ -151,7 +155,6 @@ function ApiTester({
     }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       if (bodyType === 'graphql') {
-        const gqlBody = { query: graphqlQuery, variables: JSON.parse(graphqlVariables || '{}') };
         pythonCode += `payload = ${JSON.stringify(gqlBody, null, 4)}\n`;
       } else if (bodyType !== 'none') {
         pythonCode += `payload = ${bodyType === 'json' ? resolvedBody : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
@@ -166,7 +169,6 @@ function ApiTester({
     });
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       if (bodyType === 'graphql') {
-        const gqlBody = { query: graphqlQuery, variables: JSON.parse(graphqlVariables || '{}') };
         curlCode += `  --data '${JSON.stringify(gqlBody).replace(/'/g, "'\\''")}'`;
       } else if (bodyType !== 'none') {
         curlCode += `  --data '${resolvedBody.replace(/\n/g, '').replace(/'/g, "'\\''")}'`;
@@ -260,12 +262,17 @@ function ApiTester({
               className="response-viewer mono-font"
               style={{ background: '#090a0f', padding: '0.75rem', maxHeight: '180px', fontSize: '0.65rem', overflowY: 'auto' }}
             >
-              {snippetTab === 'fetch' && snippets.fetchCode}
-              {snippetTab === 'axios' && snippets.axiosCode}
-              {snippetTab === 'python' && snippets.pythonCode}
-              {snippetTab === 'curl' && snippets.curlCode}
+              {variablesError ? `${variablesError}\nFix the variables to see the snippet.` : (
+                <>
+                  {snippetTab === 'fetch' && snippets.fetchCode}
+                  {snippetTab === 'axios' && snippets.axiosCode}
+                  {snippetTab === 'python' && snippets.pythonCode}
+                  {snippetTab === 'curl' && snippets.curlCode}
+                </>
+              )}
             </pre>
             <button
+              disabled={Boolean(variablesError)}
               onClick={() => {
                 let code = '';
                 if (snippetTab === 'fetch') code = snippets.fetchCode;
@@ -387,8 +394,14 @@ function ApiTester({
                         rows={8}
                         className="body-textarea mono-font"
                         placeholder="{}"
+                        aria-invalid={Boolean(variablesError)}
                       />
                     </div>
+                    {variablesError && (
+                      <div role="alert" style={{ fontSize: '0.7rem', color: '#f87171', marginTop: '0.35rem' }}>
+                        {variablesError}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
