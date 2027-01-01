@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Send, Loader2, Copy, Check, ShieldAlert, Code, Eye, EyeOff } from 'lucide-react';
+import { Send, Loader2, Copy, Check, ShieldAlert, Code } from 'lucide-react';
+import AuthForm from './AuthForm';
 import KeyValueTable from './KeyValueTable';
+import { AUTH_TYPES } from '../utils/auth';
 import TestsEditor from './TestsEditor';
 import TestResults from './TestResults';
 import { parseGraphqlVariables } from '../utils/graphql';
+import { generateSnippets } from '../utils/snippets';
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
 
@@ -76,6 +79,9 @@ function ApiTester({
   setRequestBody,
   bodyType,
   setBodyType,
+  auth,
+  setAuth,
+  currentRequestState,
   graphqlQuery,
   setGraphqlQuery,
   graphqlVariables,
@@ -107,84 +113,18 @@ function ApiTester({
   };
 
   // Variables are checked after {{placeholders}} are filled in, as they are on send
-  const { variables: parsedVariables, error: parseError } = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
+  const { error: parseError } = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
   const variablesError = bodyType === 'graphql' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? parseError : null;
 
-  // Generate Request Code Snippets
-  const generateSnippets = () => {
-    const resolvedUrl = resolveEnvVars(url) || url;
-    const resolvedBody = resolveEnvVars(requestBody) || requestBody;
-    const gqlBody = { query: resolveEnvVars(graphqlQuery), variables: parsedVariables };
-    const headersObj = {};
-
-    headers.forEach((h) => {
-      if (h.active && h.key) headersObj[h.key] = resolveEnvVars(h.value) || h.value;
-    });
-
-    if (bodyType === 'graphql') {
-      headersObj['Content-Type'] = 'application/json';
+  let snippet = '';
+  let snippetError = null;
+  if (showCodeSnippets) {
+    try {
+      snippet = generateSnippets(currentRequestState, resolveEnvVars)[snippetTab];
+    } catch (err) {
+      snippetError = err.message;
     }
-
-    // JS Fetch
-    let fetchCode = `fetch("${resolvedUrl}", {\n  method: "${method}",\n`;
-    if (Object.keys(headersObj).length > 0) {
-      fetchCode += `  headers: ${JSON.stringify(headersObj, null, 4).replace(/\n/g, '\n  ')},\n`;
-    }
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      if (bodyType === 'graphql') {
-        fetchCode += `  body: JSON.stringify(${JSON.stringify(gqlBody, null, 4).replace(/\n/g, '\n  ')})\n`;
-      } else if (bodyType !== 'none') {
-        fetchCode += `  body: ${bodyType === 'json' ? `JSON.stringify(${resolvedBody.replace(/\n/g, '\n  ')})` : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
-      }
-    }
-    fetchCode += `})\n.then(res => res.json())\n.then(data => console.log(data))\n.catch(err => console.error(err));`;
-
-    // Axios
-    let axiosCode = `import axios from 'axios';\n\naxios({\n  method: '${method.toLowerCase()}',\n  url: '${resolvedUrl}',\n`;
-    if (Object.keys(headersObj).length > 0) {
-      axiosCode += `  headers: ${JSON.stringify(headersObj, null, 4).replace(/\n/g, '\n  ')},\n`;
-    }
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      if (bodyType === 'graphql') {
-        axiosCode += `  data: ${JSON.stringify(gqlBody, null, 4).replace(/\n/g, '\n  ')}\n`;
-      } else if (bodyType !== 'none') {
-        axiosCode += `  data: ${bodyType === 'json' ? resolvedBody.replace(/\n/g, '\n  ') : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
-      }
-    }
-    axiosCode += `})\n.then(res => console.log(res.data))\n.catch(err => console.error(err));`;
-
-    // Python Requests
-    let pythonCode = `import requests\n\nurl = "${resolvedUrl}"\n`;
-    if (Object.keys(headersObj).length > 0) {
-      pythonCode += `headers = ${JSON.stringify(headersObj, null, 4)}\n`;
-    }
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      if (bodyType === 'graphql') {
-        pythonCode += `payload = ${JSON.stringify(gqlBody, null, 4)}\n`;
-      } else if (bodyType !== 'none') {
-        pythonCode += `payload = ${bodyType === 'json' ? resolvedBody : `"${resolvedBody.replace(/\n/g, '\\n')}"`}\n`;
-      }
-    }
-    pythonCode += `response = requests.${method.toLowerCase()}(url${Object.keys(headersObj).length > 0 ? ', headers=headers' : ''}${['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && bodyType !== 'none' ? ', json=payload' : ''})\nprint(response.json())`;
-
-    // cURL
-    let curlCode = `curl --request ${method} \\\n  --url ${resolvedUrl} \\\n`;
-    Object.entries(headersObj).forEach(([k, v]) => {
-      curlCode += `  --header '${k}: ${v}' \\\n`;
-    });
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      if (bodyType === 'graphql') {
-        curlCode += `  --data '${JSON.stringify(gqlBody).replace(/'/g, "'\\''")}'`;
-      } else if (bodyType !== 'none') {
-        curlCode += `  --data '${resolvedBody.replace(/\n/g, '').replace(/'/g, "'\\''")}'`;
-      }
-    }
-    if (curlCode.endsWith(' \\\n')) curlCode = curlCode.slice(0, -3);
-
-    return { fetchCode, axiosCode, pythonCode, curlCode };
-  };
-
-  const snippets = generateSnippets();
+  }
 
   return (
     <main className="main-workspace space-y-6">
@@ -267,25 +207,11 @@ function ApiTester({
               className="response-viewer mono-font"
               style={{ background: '#090a0f', padding: '0.75rem', maxHeight: '180px', fontSize: '0.65rem', overflowY: 'auto' }}
             >
-              {variablesError ? `${variablesError}\nFix the variables to see the snippet.` : (
-                <>
-                  {snippetTab === 'fetch' && snippets.fetchCode}
-                  {snippetTab === 'axios' && snippets.axiosCode}
-                  {snippetTab === 'python' && snippets.pythonCode}
-                  {snippetTab === 'curl' && snippets.curlCode}
-                </>
-              )}
+              {snippetError || snippet}
             </pre>
             <button
-              disabled={Boolean(variablesError)}
-              onClick={() => {
-                let code = '';
-                if (snippetTab === 'fetch') code = snippets.fetchCode;
-                if (snippetTab === 'axios') code = snippets.axiosCode;
-                if (snippetTab === 'python') code = snippets.pythonCode;
-                if (snippetTab === 'curl') code = snippets.curlCode;
-                triggerCopy(code);
-              }}
+              disabled={Boolean(snippetError)}
+              onClick={() => triggerCopy(snippet)}
               className="btn-copy"
               style={{ top: '0.5rem', right: '0.5rem', padding: '0.35rem 0.6rem', fontSize: '0.65rem' }}
             >
@@ -309,6 +235,12 @@ function ApiTester({
             className={`tab-btn ${activeReqTab === 'params' ? 'active' : ''}`}
           >
             Params ({queryParams.filter((q) => q.key).length})
+          </button>
+          <button
+            onClick={() => setActiveReqTab('auth')}
+            className={`tab-btn ${activeReqTab === 'auth' ? 'active' : ''}`}
+          >
+            Auth{auth.type !== 'none' && ` (${AUTH_TYPES.find((t) => t.value === auth.type)?.label})`}
           </button>
           {['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && (
             <button
@@ -362,6 +294,9 @@ function ApiTester({
               />
             </div>
           )}
+
+          {/* Auth Tab */}
+          {activeReqTab === 'auth' && <AuthForm auth={auth} setAuth={setAuth} />}
 
           {/* Tests Tab */}
           {activeReqTab === 'tests' && <TestsEditor tests={tests} setTests={setTests} />}

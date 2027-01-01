@@ -600,6 +600,17 @@ body {
   color: #6EE7B7;
 }
 
+/* Auth Form */
+.auth-field {
+  max-width: 32rem;
+}
+
+.auth-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 /* Textarea Body Editor */
 .body-format-bar {
   display: flex;
