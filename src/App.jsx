@@ -5,6 +5,8 @@ import ApiTester from './components/ApiTester';
 import DbTester from './components/DbTester';
 import { sendRequest } from './utils/sendRequest';
 import { runResponseTests } from './utils/responseTests';
+import ConfirmQueryDialog from './components/ConfirmQueryDialog';
+import { findDestructiveOperations } from './utils/destructiveQuery';
 import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
 
 function App() {
@@ -90,6 +92,7 @@ function App() {
   const [dbQueryResult, setDbQueryResult] = useState(null);
   const [dbQueryLoading, setDbQueryLoading] = useState(false);
   const [dbQueryError, setDbQueryError] = useState(null);
+  const [pendingQuery, setPendingQuery] = useState(null); // { payload, operations } awaiting confirmation
 
   const [theme, setTheme] = useState(localStorage.getItem('webpostman_theme') || 'dark');
 
@@ -368,43 +371,14 @@ function App() {
     }
   };
 
-  // Run Custom Database Query console
-  const handleRunQuery = async () => {
-    const resolvedConn = resolveEnvVars(dbConnectionString);
-
+  // Send a prepared query to the proxy server
+  const executeQuery = async (payload) => {
+    setPendingQuery(null);
     setDbQueryLoading(true);
     setDbQueryError(null);
     setDbQueryResult(null);
 
     try {
-      let queryPayload;
-      if (dbProvider === 'mongodb') {
-        let filterObj = {};
-        try {
-          filterObj = JSON.parse(resolveEnvVars(mongoQuery.filter) || '{}');
-        } catch (e) {
-          throw new Error('Invalid JSON filter formatting in MongoDB Query inputs.');
-        }
-        queryPayload = {
-          collection: resolveEnvVars(mongoQuery.collection),
-          action: mongoQuery.action,
-          filter: filterObj,
-          limit: parseInt(mongoQuery.limit) || 10
-        };
-      } else {
-        queryPayload = resolveEnvVars(dbQueryString);
-      }
-
-      const payload = {
-        provider: dbProvider,
-        connectionString: resolvedConn,
-        query: queryPayload
-      };
-
-      if (dbProvider === 'firestore') {
-        payload.firebaseConfig = firebaseConfig;
-      }
-
       const res = await fetch('http://localhost:3010/query-db', {
         method: 'POST',
         headers: {
@@ -423,6 +397,46 @@ function App() {
       setDbQueryError(err.message || 'Error running database query');
     } finally {
       setDbQueryLoading(false);
+    }
+  };
+
+  // Run Custom Database Query console. A destructive query waits in
+  // pendingQuery until it is confirmed, then runs exactly as it was shown.
+  const handleRunQuery = () => {
+    let query;
+    if (dbProvider === 'mongodb') {
+      let filter;
+      try {
+        filter = JSON.parse(resolveEnvVars(mongoQuery.filter) || '{}');
+      } catch {
+        setDbQueryResult(null);
+        setDbQueryError('Invalid JSON filter formatting in MongoDB Query inputs.');
+        return;
+      }
+      query = {
+        collection: resolveEnvVars(mongoQuery.collection),
+        action: mongoQuery.action,
+        filter,
+        limit: parseInt(mongoQuery.limit) || 10
+      };
+    } else {
+      query = resolveEnvVars(dbQueryString);
+    }
+
+    const payload = {
+      provider: dbProvider,
+      connectionString: resolveEnvVars(dbConnectionString),
+      query
+    };
+    if (dbProvider === 'firestore') {
+      payload.firebaseConfig = firebaseConfig;
+    }
+
+    const operations = findDestructiveOperations(dbProvider, query);
+    if (operations.length > 0) {
+      setPendingQuery({ payload, operations });
+    } else {
+      executeQuery(payload);
     }
   };
 
@@ -520,6 +534,15 @@ function App() {
           dbQueryLoading={dbQueryLoading}
           dbQueryError={dbQueryError}
           handleRunQuery={handleRunQuery}
+        />
+      )}
+
+      {pendingQuery && (
+        <ConfirmQueryDialog
+          operations={pendingQuery.operations}
+          query={pendingQuery.payload.query}
+          onConfirm={() => executeQuery(pendingQuery.payload)}
+          onCancel={() => setPendingQuery(null)}
         />
       )}
     </div>

@@ -5,6 +5,7 @@ import { MongoClient } from 'mongodb';
 import pg from 'pg';
 import mysql from 'mysql2/promise';
 import { createClient } from 'redis';
+import { parseRedisCommand } from './src/utils/redisCommand.js';
 
 const app = express();
 const PORT = process.env.PORT || 3010;
@@ -454,21 +455,6 @@ app.post('/test-db', async (req, res) => {
 // These turn the connection into a stream, so they never produce a single reply
 const REDIS_STREAMING_COMMANDS = new Set(['SUBSCRIBE', 'PSUBSCRIBE', 'SSUBSCRIBE', 'MONITOR', 'SYNC', 'PSYNC']);
 const REDIS_COMMAND_TIMEOUT_MS = 10000;
-
-// Split a command line into arguments. An argument that starts with a quote runs
-// to the matching quote; quotes elsewhere (e.g. in raw JSON) are kept as typed.
-function parseRedisCommand(input) {
-  const tokens = input.match(/"(?:\\.|[^"\\])*"(?=\s|$)|'(?:\\.|[^'\\])*'(?=\s|$)|\S+/gs) || [];
-  if (tokens.length === 0) throw new Error('Redis command is required');
-  return tokens.map(token => {
-    const quote = token[0];
-    if (quote !== '"' && quote !== "'") return token;
-    if (token.length < 2 || !token.endsWith(quote)) {
-      throw new Error(`Unbalanced quotes in Redis command near: ${token}`);
-    }
-    return token.slice(1, -1).replace(/\\(["'\\])/g, '$1');
-  });
-}
 
 // Send the command as typed, so every command the server knows is supported
 async function runRedisCommand(client, args) {
