@@ -3,6 +3,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
 import DbTester from './components/DbTester';
+import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
 
 function App() {
   // Request States
@@ -181,33 +182,14 @@ function App() {
 
   // URL Query Params Syncing
   const parseUrlParams = (urlStr) => {
-    try {
-      const parsedUrl = new URL(urlStr);
-      const params = [];
-      parsedUrl.searchParams.forEach((value, key) => {
-        params.push({ key, value, active: true });
-      });
-      if (params.length > 0) {
-        setQueryParams(params);
-      }
-    } catch (e) {
-      // Not a valid absolute URL, ignore parsing
+    const params = parseQueryParams(urlStr);
+    if (params.length > 0) {
+      setQueryParams(params);
     }
   };
 
   const updateUrlWithParams = (paramsList) => {
-    try {
-      const urlObj = new URL(url);
-      urlObj.search = '';
-      paramsList.forEach(p => {
-        if (p.active && p.key) {
-          urlObj.searchParams.append(p.key, p.value);
-        }
-      });
-      setUrl(urlObj.toString());
-    } catch (e) {
-      // Ignore if URL is not fully valid yet
-    }
+    setUrl(buildUrlWithParams(url, paramsList));
   };
 
   // Header & Param handlers

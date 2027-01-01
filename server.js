@@ -201,8 +201,14 @@ app.post('/test-db', async (req, res) => {
           const [verRows] = await conn.query('SELECT VERSION() as version');
           meta.version = verRows[0]?.version;
           
-          const [tablesRows] = await conn.query('SHOW TABLES LIMIT 5');
-          meta.tables = tablesRows.map(row => Object.values(row)[0]);
+          // SHOW TABLES does not accept a LIMIT clause
+          const [tablesRows] = await conn.query(`
+            SELECT table_name AS name
+            FROM information_schema.tables
+            WHERE table_schema = DATABASE()
+            LIMIT 5
+          `);
+          meta.tables = tablesRows.map(row => row.name);
         } catch (metaErr) {
           meta.version = 'Unknown';
           meta.tables = ['(Permission denied or error listing tables)'];
@@ -375,6 +381,45 @@ app.post('/test-db', async (req, res) => {
   }
 });
 
+// These turn the connection into a stream, so they never produce a single reply
+const REDIS_STREAMING_COMMANDS = new Set(['SUBSCRIBE', 'PSUBSCRIBE', 'SSUBSCRIBE', 'MONITOR', 'SYNC', 'PSYNC']);
+const REDIS_COMMAND_TIMEOUT_MS = 10000;
+
+// Split a command line into arguments. An argument that starts with a quote runs
+// to the matching quote; quotes elsewhere (e.g. in raw JSON) are kept as typed.
+function parseRedisCommand(input) {
+  const tokens = input.match(/"(?:\\.|[^"\\])*"(?=\s|$)|'(?:\\.|[^'\\])*'(?=\s|$)|\S+/gs) || [];
+  if (tokens.length === 0) throw new Error('Redis command is required');
+  return tokens.map(token => {
+    const quote = token[0];
+    if (quote !== '"' && quote !== "'") return token;
+    if (token.length < 2 || !token.endsWith(quote)) {
+      throw new Error(`Unbalanced quotes in Redis command near: ${token}`);
+    }
+    return token.slice(1, -1).replace(/\\(["'\\])/g, '$1');
+  });
+}
+
+// Send the command as typed, so every command the server knows is supported
+async function runRedisCommand(client, args) {
+  const cmd = args[0].toUpperCase();
+  if (REDIS_STREAMING_COMMANDS.has(cmd)) {
+    throw new Error(`${cmd} is not supported in the query console because it streams results`);
+  }
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Redis command timed out after ${REDIS_COMMAND_TIMEOUT_MS / 1000} seconds`)),
+      REDIS_COMMAND_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([client.sendCommand(args), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Database Query Console Runner endpoint
 app.post('/query-db', async (req, res) => {
   const { provider, connectionString, query, firebaseConfig } = req.body;
@@ -476,16 +521,8 @@ app.post('/query-db', async (req, res) => {
       });
       try {
         await client.connect();
-        const parts = query.trim().split(/\s+/);
-        const cmd = parts[0].toLowerCase();
-        const args = parts.slice(1);
-        
-        if (typeof client[cmd] === 'function') {
-          const redisRes = await client[cmd](...args);
-          resultRows = Array.isArray(redisRes) ? redisRes : { result: redisRes };
-        } else {
-          throw new Error(`Unsupported Redis command: ${cmd}`);
-        }
+        const redisRes = await runRedisCommand(client, parseRedisCommand(query));
+        resultRows = Array.isArray(redisRes) ? redisRes : { result: redisRes };
       } finally {
         await client.disconnect();
       }

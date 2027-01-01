@@ -43,7 +43,7 @@ function DbTester({
     if (dbProvider === 'postgres' || dbProvider === 'supabase' || dbProvider === 'neon') {
       setDbQueryString('SELECT * FROM information_schema.tables WHERE table_schema = \'public\' LIMIT 5;');
     } else if (dbProvider === 'mysql' || dbProvider === 'planetscale') {
-      setDbQueryString('SHOW TABLES LIMIT 5;');
+      setDbQueryString('SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() LIMIT 5;');
     } else if (dbProvider === 'redis' || dbProvider === 'upstash') {
       setDbQueryString('KEYS *');
     } else if (dbProvider === 'firestore' || dbProvider === 'firebase') {
