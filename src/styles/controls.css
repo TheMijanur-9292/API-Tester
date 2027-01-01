@@ -420,7 +420,7 @@ input[type='radio'] {
 }
 
 .kv-add {
-  margin-top: 8px;
+  margin: 8px 0 0 2px;
 }
 
 /* Code and data output */

@@ -1,5 +1,13 @@
-import React, { useState } from 'react';
-import { History, FolderHeart, Trash2, Search, Download, Upload, Plus, Play, X } from 'lucide-react';
+import { useState } from 'react';
+import { Trash2, Search, Download, Upload, Plus } from 'lucide-react';
+import Tabs from './ui/Tabs';
+import Dialog from './ui/Dialog';
+
+// The path tells requests apart better than the host, so it goes first
+const splitUrl = (url) => {
+  const [, host, path] = url.match(/^(?:https?:\/\/)?([^/?#]*)(.*)$/s) || [null, '', url];
+  return path && path !== '/' ? { title: path, host } : { title: host || url, host: '' };
+};
 
 function Sidebar({
   history,
@@ -14,28 +22,19 @@ function Sidebar({
 }) {
   const [activeTab, setActiveTab] = useState('history'); // 'history' | 'collections'
   const [searchQuery, setSearchQuery] = useState('');
-  const [collectionName, setCollectionName] = useState('');
-  const [showSaveForm, setShowSaveForm] = useState(false);
+  const [requestName, setRequestName] = useState('');
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
 
-  // Filter history
-  const filteredHistory = history.filter(item => 
-    item.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.method.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const matches = (...fields) => fields.some((f) => f.toLowerCase().includes(searchQuery.toLowerCase()));
+  const filteredHistory = history.filter((item) => matches(item.url, item.method));
+  const filteredCollections = collections.filter((item) => matches(item.name, item.url, item.method));
 
-  // Filter collections
-  const filteredCollections = collections.filter(item => 
-    item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.method.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const handleSaveCollection = (e) => {
+  const handleSave = (e) => {
     e.preventDefault();
-    if (!collectionName.trim()) return;
-    saveRequestToCollection(collectionName.trim(), currentRequestState);
-    setCollectionName('');
-    setShowSaveForm(false);
+    if (!requestName.trim()) return;
+    saveRequestToCollection(requestName.trim(), currentRequestState);
+    setRequestName('');
+    setShowSaveDialog(false);
   };
 
   const handleImportFile = (e) => {
@@ -44,9 +43,8 @@ function Sidebar({
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const data = JSON.parse(event.target.result);
-        importData(data);
-      } catch (err) {
+        importData(JSON.parse(event.target.result));
+      } catch {
         alert('Invalid JSON file format.');
       }
     };
@@ -55,174 +53,144 @@ function Sidebar({
   };
 
   return (
-    <aside className="sidebar">
-      {/* Search and Tabs */}
-      <div className="sidebar-search-area">
-        <div className="search-box">
-          <Search className="search-icon" />
-          <input
-            type="text"
-            placeholder="Search URL, method or name..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-        </div>
-
-        <div className="sidebar-tabs">
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`sidebar-tab-btn ${activeTab === 'history' ? 'active' : ''}`}
-          >
-            <History style={{ width: '0.875rem', height: '0.875rem' }} />
-            <span>History</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('collections')}
-            className={`sidebar-tab-btn ${activeTab === 'collections' ? 'active' : ''}`}
-          >
-            <FolderHeart style={{ width: '0.875rem', height: '0.875rem' }} />
-            <span>Collections</span>
-          </button>
-        </div>
+    <aside className="sidebar" aria-label="Requests">
+      <div className="sidebar-head">
+        <Tabs
+          label="Requests"
+          items={[
+            { id: 'history', label: 'History' },
+            { id: 'collections', label: 'Saved', count: collections.length }
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
       </div>
 
-      {/* Main Content Area */}
-      <div className="sidebar-content">
-        {activeTab === 'history' ? (
-          <div className="tab-pane">
-            <div className="pane-header">
-              <span className="pane-title">Recent Requests</span>
-              {history.length > 0 && (
-                <button onClick={clearHistory} className="btn-clear-history">
-                  <Trash2 style={{ width: '0.875rem', height: '0.875rem' }} />
-                  Clear All
-                </button>
-              )}
-            </div>
-
-            {filteredHistory.length === 0 ? (
-              <div className="empty-state" style={{ padding: '2rem 1rem' }}>
-                <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  {searchQuery ? 'No matching requests' : 'No recent requests'}
-                </p>
-                {!searchQuery && (
-                  <p style={{ fontSize: '0.65rem', color: '#475569', marginTop: '0.25rem' }}>
-                    Tested endpoints will appear here
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="history-list">
-                {filteredHistory.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => loadRequest(item)}
-                    className="history-item"
-                  >
-                    <div className="history-item-header">
-                      <span className={`method-badge method-${item.method}`}>{item.method}</span>
-                      <span style={{ fontSize: '10px', color: '#475569' }}>{item.timestamp}</span>
-                    </div>
-                    <span className="history-url mono-font">{item.url}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="tab-pane">
-            <div className="pane-header">
-              <span className="pane-title">Saved Collections</span>
-              <button 
-                onClick={() => setShowSaveForm(!showSaveForm)}
-                className="btn-add-collection-toggle"
-                title="Save current request to collections"
-              >
-                {showSaveForm ? <X style={{ width: '0.875rem', height: '0.875rem' }} /> : <Plus style={{ width: '0.875rem', height: '0.875rem' }} />}
-                <span>Save Current</span>
-              </button>
-            </div>
-
-            {showSaveForm && (
-              <form onSubmit={handleSaveCollection} className="save-collection-form">
-                <input
-                  type="text"
-                  placeholder="Request name (e.g. Get Users)"
-                  value={collectionName}
-                  onChange={(e) => setCollectionName(e.target.value)}
-                  className="input-field col-name-input"
-                  required
-                />
-                <button type="submit" className="btn-save-submit">
-                  Save
-                </button>
-              </form>
-            )}
-
-            {filteredCollections.length === 0 ? (
-              <div className="empty-state" style={{ padding: '2rem 1rem' }}>
-                <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  {searchQuery ? 'No matching collections' : 'No saved requests'}
-                </p>
-                {!searchQuery && (
-                  <p style={{ fontSize: '0.65rem', color: '#475569', marginTop: '0.25rem' }}>
-                    Save a request to access it quickly later
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="collections-list">
-                {filteredCollections.map((item) => (
-                  <div key={item.id} className="collection-item">
-                    <div className="collection-item-header">
-                      <span className="collection-name">{item.name}</span>
-                      <div className="collection-actions">
-                        <button
-                          onClick={() => loadRequest(item)}
-                          className="btn-collection-action load-btn"
-                          title="Load request"
-                        >
-                          <Play style={{ width: '0.75rem', height: '0.75rem' }} />
-                        </button>
-                        <button
-                          onClick={() => deleteRequestFromCollection(item.id)}
-                          className="btn-collection-action delete-btn"
-                          title="Delete request"
-                        >
-                          <Trash2 style={{ width: '0.75rem', height: '0.75rem' }} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="collection-details">
-                      <span className={`method-badge method-${item.method}`}>{item.method}</span>
-                      <span className="collection-url mono-font">{item.url}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="sidebar-tools">
+        <div className="search">
+          <Search />
+          <input
+            type="search"
+            placeholder="Filter"
+            aria-label="Filter requests"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="input"
+          />
+        </div>
+        {activeTab === 'collections' && (
+          <button type="button" className="btn" onClick={() => setShowSaveDialog(true)} title="Save the current request">
+            <Plus />
+            Save
+          </button>
+        )}
+        {activeTab === 'history' && history.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-quiet btn-icon is-danger"
+            onClick={clearHistory}
+            title="Clear history"
+            aria-label="Clear history"
+          >
+            <Trash2 />
+          </button>
         )}
       </div>
 
-      {/* Import/Export Footer */}
-      <div className="sidebar-footer">
-        <button onClick={exportData} className="btn-footer-action">
-          <Download style={{ width: '0.875rem', height: '0.875rem' }} />
-          <span>Export JSON</span>
-        </button>
-        <label className="btn-footer-action cursor-pointer">
-          <Upload style={{ width: '0.875rem', height: '0.875rem' }} />
-          <span>Import JSON</span>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleImportFile}
-            style={{ display: 'none' }}
-          />
+      {activeTab === 'history' && (
+        filteredHistory.length === 0 ? (
+          <div className="empty">
+            {searchQuery ? 'No matching requests.' : 'Requests you send appear here.'}
+          </div>
+        ) : (
+          <ul className="sidebar-list">
+            {filteredHistory.map((item) => (
+              <li key={item.id} className="row">
+                <button type="button" className="row-main" onClick={() => loadRequest(item)} title={item.url}>
+                  <span className={`method method-${item.method}`}>{item.method}</span>
+                  <span className="row-text">
+                    <span className="row-title">{splitUrl(item.url).title}</span>
+                    <span className="row-sub">{[splitUrl(item.url).host, item.timestamp].filter(Boolean).join(', ')}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+
+      {activeTab === 'collections' && (
+        filteredCollections.length === 0 ? (
+          <div className="empty">
+            {searchQuery ? 'No matching requests.' : 'Save a request to reuse it later.'}
+          </div>
+        ) : (
+          <ul className="sidebar-list">
+            {filteredCollections.map((item) => (
+              <li key={item.id} className="row">
+                <button type="button" className="row-main" onClick={() => loadRequest(item)} title={item.url}>
+                  <span className={`method method-${item.method}`}>{item.method}</span>
+                  <span className="row-text">
+                    <span className="row-title">{item.name}</span>
+                    <span className="row-sub">{item.url.replace(/^https?:\/\//, '')}</span>
+                  </span>
+                </button>
+                <span className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-icon btn-sm is-danger"
+                    onClick={() => deleteRequestFromCollection(item.id)}
+                    aria-label={`Delete ${item.name}`}
+                  >
+                    <Trash2 />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+
+      <div className="sidebar-foot">
+        <label className="btn btn-quiet btn-sm" title="Import history, saved requests and environments">
+          <Upload />
+          Import
+          <input type="file" accept=".json" onChange={handleImportFile} className="sr-only" />
         </label>
+        <button
+          type="button"
+          onClick={exportData}
+          className="btn btn-quiet btn-sm"
+          title="Export history, saved requests and environments"
+        >
+          <Download />
+          Export
+        </button>
       </div>
+
+      {showSaveDialog && (
+        <Dialog title="Save request" small onClose={() => setShowSaveDialog(false)}>
+          <form onSubmit={handleSave} className="stack">
+            <label className="field">
+              <span className="field-label">Name</span>
+              <input
+                type="text"
+                placeholder="Get users"
+                value={requestName}
+                onChange={(e) => setRequestName(e.target.value)}
+                className="input"
+                autoFocus
+                required
+              />
+              <span className="field-hint mono">{currentRequestState.method} {currentRequestState.url}</span>
+            </label>
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn" onClick={() => setShowSaveDialog(false)}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </aside>
   );
 }
