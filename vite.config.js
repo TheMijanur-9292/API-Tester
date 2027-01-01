@@ -8,4 +8,9 @@ export default defineConfig({
     port: 3049,
     strictPort: true,
   },
+  // Same port as dev: server.js only accepts requests from this origin
+  preview: {
+    port: 3049,
+    strictPort: true,
+  },
 })
