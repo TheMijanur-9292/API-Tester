@@ -63,13 +63,13 @@ Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and the
 
 ## Security
 
-- **Keep the proxy server on your own machine.** It has no login, accepts requests from any origin, and will fetch URLs and run database queries for anyone who can reach port 3010. It only blocks cloud metadata addresses.
+- **Keep the proxy server on your own machine.** It listens on `127.0.0.1` only and refuses requests from any origin other than the web app, but it has no login, so other programs on your machine can still use it. It blocks cloud metadata addresses by name, including in redirects, but does not check what address a domain name points to.
 - History, collections and environments are stored unencrypted in the browser's local storage, including any tokens in them. Exported files contain the same data, so take care when sharing them.
 - Connections to Supabase and Neon are encrypted, but the server's certificate is not verified.
 
 ## Configuration
 
-- The web app's port is set in `vite.config.js`. It does not fall back to another port if 3049 is in use.
+- The web app's port is set in `vite.config.js`. It does not fall back to another port if 3049 is in use. If you change it, also update `ALLOWED_ORIGINS` in `server.js`, or the proxy server will refuse the app.
 - The proxy server reads its port from the `PORT` environment variable and defaults to 3010. The web app always calls `http://localhost:3010`, so if you change the port, also update the addresses in `src/App.jsx`.
 - Proxied API requests time out after 15 seconds.
 
@@ -80,7 +80,7 @@ Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and the
 | `npm run dev` | Starts the web app with hot reload |
 | `npm run proxy` | Starts the proxy server |
 | `npm run build` | Builds the web app into `dist/` |
-| `npm run preview` | Serves the built web app locally (the proxy server is still needed) |
+| `npm run preview` | Serves the built web app on port 3049, so stop `npm run dev` first (the proxy server is still needed) |
 | `npm run lint` | Runs ESLint |
 
 ## Project structure
@@ -89,6 +89,7 @@ Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and the
 server.js              Proxy server: /status, /proxy, /test-db and /query-db
 src/App.jsx            App state, request sending and local storage
 src/components/        Header, sidebar, API tester and database tester
+src/utils/             URL parameter and GraphQL variable helpers
 vite.config.js         Web app dev server settings
 ```
 
