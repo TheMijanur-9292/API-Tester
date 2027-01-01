@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import Segmented from './ui/Segmented';
 import { AUTH_TYPES } from '../utils/auth';
+
+const TYPE_ITEMS = AUTH_TYPES.map(({ value, label }) => ({ id: value, label }));
 
 function AuthField({ label, value, onChange, placeholder, secret = false }) {
   const [isVisible, setIsVisible] = useState(!secret);
+  const action = isVisible ? 'Hide' : 'Show';
 
   return (
-    <label className="form-group auth-field">
-      <span className="input-label">{label}</span>
-      <span className="auth-input-wrap">
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <span className="actions" style={{ flexWrap: 'nowrap' }}>
         <input
           type={isVisible ? 'text' : 'password'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="kv-input input-field mono-font"
+          className="input mono"
           autoComplete="off"
           spellCheck={false}
         />
@@ -22,13 +26,11 @@ function AuthField({ label, value, onChange, placeholder, secret = false }) {
           <button
             type="button"
             onClick={() => setIsVisible(!isVisible)}
-            className="btn-remove-row"
-            title={isVisible ? 'Hide' : 'Show'}
-            aria-label={`${isVisible ? 'Hide' : 'Show'} ${label}`}
+            className="btn btn-quiet btn-icon"
+            title={action}
+            aria-label={`${action} ${label}`}
           >
-            {isVisible
-              ? <EyeOff style={{ width: '1rem', height: '1rem' }} />
-              : <Eye style={{ width: '1rem', height: '1rem' }} />}
+            {isVisible ? <EyeOff /> : <Eye />}
           </button>
         )}
       </span>
@@ -41,21 +43,9 @@ function AuthForm({ auth, setAuth }) {
   const replacedHeader = auth.type === 'apikey' ? auth.apiKeyName.trim() : 'Authorization';
 
   return (
-    <div className="space-y-4">
-      <div className="body-format-bar" style={{ flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '11px', color: '#475569', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Type:</span>
-        {AUTH_TYPES.map(({ value, label }) => (
-          <label key={value} className="radio-label">
-            <input
-              type="radio"
-              name="authType"
-              value={value}
-              checked={auth.type === value}
-              onChange={() => setField('type')(value)}
-            />
-            {label}
-          </label>
-        ))}
+    <div className="stack">
+      <div>
+        <Segmented label="Auth type" items={TYPE_ITEMS} value={auth.type} onChange={setField('type')} />
       </div>
 
       {auth.type === 'bearer' && (
@@ -64,8 +54,8 @@ function AuthForm({ auth, setAuth }) {
 
       {auth.type === 'basic' && (
         <>
-          <AuthField key="username" label="Username" value={auth.username} onChange={setField('username')} placeholder="Username" />
-          <AuthField key="password" label="Password" value={auth.password} onChange={setField('password')} placeholder="Password" secret />
+          <AuthField key="username" label="Username" value={auth.username} onChange={setField('username')} />
+          <AuthField key="password" label="Password" value={auth.password} onChange={setField('password')} secret />
         </>
       )}
 
@@ -73,13 +63,9 @@ function AuthForm({ auth, setAuth }) {
         <>
           <AuthField key="apiKeyName" label="Key name" value={auth.apiKeyName} onChange={setField('apiKeyName')} placeholder="X-API-Key" />
           <AuthField key="apiKeyValue" label="Key value" value={auth.apiKeyValue} onChange={setField('apiKeyValue')} placeholder="Key or {{api_key}}" secret />
-          <label className="form-group auth-field">
-            <span className="input-label">Send in</span>
-            <select
-              value={auth.apiKeyIn}
-              onChange={(e) => setField('apiKeyIn')(e.target.value)}
-              className="kv-input input-field"
-            >
+          <label className="field" style={{ alignItems: 'flex-start' }}>
+            <span className="field-label">Send in</span>
+            <select value={auth.apiKeyIn} onChange={(e) => setField('apiKeyIn')(e.target.value)} className="input">
               <option value="header">Header</option>
               <option value="query">Query parameter</option>
             </select>
@@ -87,7 +73,7 @@ function AuthForm({ auth, setAuth }) {
         </>
       )}
 
-      <p style={{ fontSize: '0.7rem', color: '#64748b' }}>
+      <p className="field-hint">
         {auth.type === 'none' && 'This request is sent without added authentication.'}
         {auth.type !== 'none' && (auth.type === 'apikey' && auth.apiKeyIn === 'query'
           ? 'The key is added to the URL when the request is sent.'

@@ -12,6 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "@fontsource/ibm-plex-sans": "^6.0.2",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "lucide-react": "^1.17.0",

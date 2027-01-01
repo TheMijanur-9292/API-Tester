@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
@@ -485,7 +485,7 @@ function App() {
   };
 
   return (
-    <div className="app-container">
+    <div className="app">
       {/* Header with Environments */}
       <Header
         activeSection={activeSection}
@@ -503,7 +503,7 @@ function App() {
 
       {/* Main Workspace Layout */}
       {activeSection === 'api' ? (
-        <div className="workspace-layout">
+        <div className="workspace">
           {/* Sidebar */}
           <Sidebar
             history={history}

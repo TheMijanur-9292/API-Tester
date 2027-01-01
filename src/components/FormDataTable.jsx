@@ -24,56 +24,66 @@ function FormDataTable({ rows, setRows }) {
   };
 
   return (
-    <div className="space-y-3">
-      {rows.map((row, index) => (
-        <div key={index} className="kv-row">
-          <input
-            type="checkbox"
-            checked={row.active}
-            onChange={(e) => updateRow(index, { active: e.target.checked })}
-            className="kv-checkbox"
-            aria-label="Send this field"
-          />
-          <input
-            type="text"
-            placeholder="Field name"
-            value={row.key}
-            onChange={(e) => updateRow(index, { key: e.target.value })}
-            className="kv-input input-field mono-font"
-          />
-          <select
-            value={row.type}
-            onChange={(e) => updateRow(index, { type: e.target.value })}
-            className="input-field form-type-select"
-            aria-label="Field type"
-          >
-            <option value="text">Text</option>
-            <option value="file">File</option>
-          </select>
-          {row.type === 'file' ? (
-            <label className="kv-input input-field file-picker" title={row.fileName}>
-              <Paperclip style={{ width: '0.875rem', height: '0.875rem', flexShrink: 0 }} />
-              <span className="file-picker-name">{row.fileName || 'Choose a file'}</span>
-              {row.fileSize !== undefined && <span className="file-picker-size">{formatSize(row.fileSize)}</span>}
-              <input type="file" onChange={(e) => chooseFile(index, e)} />
-            </label>
-          ) : (
+    <div>
+      <div className="kv">
+        {rows.map((row, index) => (
+          <div key={index} className={`kv-row has-type ${row.active ? '' : 'is-off'}`}>
+            <input
+              type="checkbox"
+              checked={row.active}
+              onChange={(e) => updateRow(index, { active: e.target.checked })}
+              aria-label="Send this field"
+            />
             <input
               type="text"
-              placeholder="Value"
-              value={row.value}
-              onChange={(e) => updateRow(index, { value: e.target.value })}
-              className="kv-input input-field mono-font"
+              placeholder="Field name"
+              value={row.key}
+              onChange={(e) => updateRow(index, { key: e.target.value })}
+              className="input"
+              aria-label="Field name"
+              spellCheck={false}
             />
-          )}
-          <button onClick={() => removeRow(index)} className="btn-remove-row" type="button" aria-label="Remove field">
-            <X style={{ width: '1rem', height: '1rem' }} />
-          </button>
-        </div>
-      ))}
-      <button onClick={() => setRows([...rows, EMPTY_FORM_ROW])} className="btn-add-row" type="button">
-        <Plus style={{ width: '0.875rem', height: '0.875rem' }} />
-        Add Field
+            <select
+              value={row.type}
+              onChange={(e) => updateRow(index, { type: e.target.value })}
+              className="input"
+              aria-label="Field type"
+            >
+              <option value="text">Text</option>
+              <option value="file">File</option>
+            </select>
+            {row.type === 'file' ? (
+              <label className="input file-picker" title={row.fileName}>
+                <Paperclip size={14} />
+                <span className="file-picker-name">{row.fileName || 'Choose a file'}</span>
+                {row.fileSize !== undefined && <span className="file-picker-size">{formatSize(row.fileSize)}</span>}
+                <input type="file" onChange={(e) => chooseFile(index, e)} />
+              </label>
+            ) : (
+              <input
+                type="text"
+                placeholder="Value"
+                value={row.value}
+                onChange={(e) => updateRow(index, { value: e.target.value })}
+                className="input"
+                aria-label="Field value"
+                spellCheck={false}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => removeRow(index)}
+              className="btn btn-quiet btn-icon btn-sm is-danger"
+              aria-label="Remove field"
+            >
+              <X />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => setRows([...rows, EMPTY_FORM_ROW])} className="btn btn-quiet btn-sm kv-add">
+        <Plus />
+        Add field
       </button>
     </div>
   );

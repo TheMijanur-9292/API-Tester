@@ -1,14 +1,16 @@
-import { CircleCheck, CircleX } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 
 function TestResults({ results }) {
   return (
     <ul className="test-results">
       {results.map((result, index) => (
-        <li key={index} className={result.passed ? 'test-passed' : 'test-failed'}>
-          {result.passed ? <CircleCheck aria-label="Passed" /> : <CircleX aria-label="Failed" />}
+        <li key={index}>
+          {result.passed
+            ? <Check className="is-good" aria-label="Passed" />
+            : <X className="is-bad" aria-label="Failed" />}
           <div>
-            <div className="test-name">{result.name}</div>
-            {result.detail && <div className="test-detail">{result.detail}</div>}
+            {result.name}
+            {result.detail && <div className="field-hint">{result.detail}</div>}
           </div>
         </li>
       ))}
