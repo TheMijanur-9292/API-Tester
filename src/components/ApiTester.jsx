@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Code, LoaderCircle } from 'lucide-react';
+import { Code, LoaderCircle, Terminal, TriangleAlert, X } from 'lucide-react';
 import AuthForm from './AuthForm';
+import CurlImport from './CurlImport';
 import FormDataTable from './FormDataTable';
 import KeyValueTable from './KeyValueTable';
 import TestsEditor from './TestsEditor';
@@ -9,6 +10,7 @@ import SnippetsDialog from './SnippetsDialog';
 import Tabs from './ui/Tabs';
 import Segmented from './ui/Segmented';
 import { AUTH_TYPES } from '../utils/auth';
+import { looksLikeCurl, parseCurl } from '../utils/curl';
 import { parseGraphqlVariables } from '../utils/graphql';
 import { generateSnippets } from '../utils/snippets';
 
@@ -42,6 +44,9 @@ function ApiTester({
   setFormData,
   auth,
   setAuth,
+  importCurlRequest,
+  importWarnings,
+  setImportWarnings,
   currentRequestState,
   graphqlQuery,
   setGraphqlQuery,
@@ -62,6 +67,23 @@ function ApiTester({
   resolveEnvVars
 }) {
   const [showSnippets, setShowSnippets] = useState(false);
+  const [curlText, setCurlText] = useState(null); // text in the cURL import window, null when closed
+
+  const handleCurlImport = (result) => {
+    importCurlRequest(result);
+    setCurlText(null);
+  };
+
+  const handleUrlPaste = (e) => {
+    const text = e.clipboardData.getData('text');
+    if (!looksLikeCurl(text)) return;
+    e.preventDefault();
+    try {
+      handleCurlImport(parseCurl(text));
+    } catch {
+      setCurlText(text); // the import window shows what is wrong
+    }
+  };
 
   // Variables are checked after {{placeholders}} are filled in, as they are on send
   const { error: parseError } = parseGraphqlVariables(resolveEnvVars(graphqlVariables));
@@ -107,7 +129,8 @@ function ApiTester({
               setUrl(e.target.value);
               parseUrlParams(e.target.value);
             }}
-            placeholder="https://api.example.com/users or {{base_url}}/users"
+            onPaste={handleUrlPaste}
+            placeholder="Enter a URL or paste a cURL command"
             className="input mono"
             aria-label="Request URL"
             spellCheck={false}
@@ -117,11 +140,45 @@ function ApiTester({
           {isLoading && <LoaderCircle className="spin" />}
           {isLoading ? 'Sending' : 'Send'}
         </button>
-        <button type="button" onClick={() => setShowSnippets(true)} className="btn">
+        <button
+          type="button"
+          onClick={() => setCurlText('')}
+          className="btn"
+          title="Fill in the request from a cURL command"
+        >
+          <Terminal />
+          Import cURL
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowSnippets(true)}
+          className="btn"
+          title="Copy this request as code"
+        >
           <Code />
           Code
         </button>
       </form>
+
+      {importWarnings.length > 0 && (
+        <div className="notice notice-warn import-notice" role="status">
+          <TriangleAlert />
+          <div>
+            <strong>Imported, but check this before sending</strong>
+            <ul className={importWarnings.length > 1 ? 'bullets' : ''}>
+              {importWarnings.map((warning, i) => <li key={i}>{warning}</li>)}
+            </ul>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportWarnings([])}
+            className="btn btn-quiet btn-icon btn-sm"
+            aria-label="Dismiss"
+          >
+            <X />
+          </button>
+        </div>
+      )}
 
       <div className="panes">
         <section className="pane" aria-label="Request">
@@ -228,6 +285,10 @@ function ApiTester({
           setActiveTab={setActiveResTab}
         />
       </div>
+
+      {curlText !== null && (
+        <CurlImport initialText={curlText} onImport={handleCurlImport} onClose={() => setCurlText(null)} />
+      )}
 
       {showSnippets && (
         <SnippetsDialog

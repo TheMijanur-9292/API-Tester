@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
@@ -7,7 +7,7 @@ import DbTester from './components/DbTester';
 import { EMPTY_AUTH } from './utils/auth';
 import { pruneFiles } from './utils/fileStore';
 import { EMPTY_FORM_ROW } from './utils/formData';
-import { sendRequest } from './utils/sendRequest';
+import { BODY_METHODS, sendRequest } from './utils/sendRequest';
 import { runResponseTests } from './utils/responseTests';
 import { useCollectionRunner } from './utils/useCollectionRunner';
 import ConfirmQueryDialog from './components/ConfirmQueryDialog';
@@ -24,6 +24,7 @@ function App() {
   const [bodyType, setBodyType] = useState('json'); // 'json', 'raw', 'graphql', 'form-data', 'none'
   const [formData, setFormData] = useState([EMPTY_FORM_ROW]);
   const [auth, setAuth] = useState(EMPTY_AUTH);
+  const [importWarnings, setImportWarnings] = useState([]); // about the cURL command just imported
 
   // GraphQL Specific States
   const [graphqlQuery, setGraphqlQuery] = useState('query GetTodo {\n  todo(id: 1) {\n    id\n    title\n    completed\n  }\n}');
@@ -165,6 +166,7 @@ function App() {
 
   // Load request details
   const loadRequest = (item) => {
+    setImportWarnings([]);
     setShowRunner(false);
     setLoadedCollectionId(collections.some(saved => saved.id === item.id) ? item.id : null);
     setTests(Array.isArray(item.tests) ? item.tests : []);
@@ -194,6 +196,12 @@ function App() {
     if (item.graphqlVariables !== undefined) {
       setGraphqlVariables(item.graphqlVariables);
     }
+  };
+
+  const importCurlRequest = ({ request, warnings }) => {
+    loadRequest(request);
+    setImportWarnings(warnings);
+    setActiveReqTab(request.bodyType === 'none' || !BODY_METHODS.includes(request.method) ? 'headers' : 'body');
   };
 
   // Resolve Environment variables in templates
@@ -542,6 +550,9 @@ function App() {
             setFormData={setFormData}
             auth={auth}
             setAuth={setAuth}
+            importCurlRequest={importCurlRequest}
+            importWarnings={importWarnings}
+            setImportWarnings={setImportWarnings}
             currentRequestState={currentRequestState}
             graphqlQuery={graphqlQuery}
             setGraphqlQuery={setGraphqlQuery}

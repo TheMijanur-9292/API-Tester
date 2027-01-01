@@ -239,6 +239,16 @@
   color: var(--ink);
 }
 
+.import-notice {
+  flex: none;
+  border-radius: 0;
+  padding: 10px 16px;
+}
+
+.import-notice .btn {
+  margin-left: auto;
+}
+
 .panes {
   display: grid;
   flex: 1;
@@ -612,6 +622,15 @@
 
   .panes {
     display: block;
+  }
+
+  .pane-head {
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+
+  .pane-head .tabs + .stats {
+    padding-bottom: 8px;
   }
 
   .pane-body {
