@@ -43,8 +43,10 @@ Without the proxy server, the web app still loads, but the database tester does 
 - Send JSON, raw text or GraphQL bodies (POST, PUT, PATCH and DELETE only).
 - See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
 - Copy the request as `fetch`, Axios, Python or cURL code.
+- Add tests to a request in its **Tests** tab: check the status code, a JSON value (such as `data.items[0].id`), the body text, a header or the response time. They run every time you click **Send** and are saved with the request.
+- Run every saved request with **Run All** in the Collections tab and get a pass/fail report. Requests are sent for real, one at a time, oldest saved first. Search first to run only the matching ones. A request without tests passes if its status is below 400.
 - Define environments with variables, and use them in requests as `{{variable_name}}`.
-- Reopen any of the last 50 requests from the history, or save requests to your collections.
+- Reopen any of the last 50 requests from the history, or save requests to your collections. The save icon on the request you have open updates it in place.
 - Export and import history, collections and environments as a JSON file.
 
 ### Cloud DB Tester
@@ -59,7 +61,13 @@ Check a connection string, see basic details about the server, and run queries f
 | Redis, Upstash | Connection string |
 | Firebase Firestore | Project ID and web API key |
 
-Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and there is no confirmation step.
+Queries run for real. The console asks for confirmation before a query that deletes data or changes a whole table:
+
+- **SQL:** `DROP`, `TRUNCATE`, `DELETE`, and `UPDATE` without a `WHERE`.
+- **Redis:** commands that delete data, such as `FLUSHALL`, `FLUSHDB` and `DEL`, and a few that disrupt the server, such as `SHUTDOWN`.
+- **MongoDB:** `DeleteMany`.
+
+Other writes, such as `INSERT`, `UPDATE ... WHERE` and Redis `SET`, run straight away. The check reads only the query text, so it cannot tell what a stored procedure or function does.
 
 ## Security
 
@@ -82,6 +90,7 @@ Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and the
 | `npm run build` | Builds the web app into `dist/` |
 | `npm run preview` | Serves the built web app on port 3049, so stop `npm run dev` first (the proxy server is still needed) |
 | `npm run lint` | Runs ESLint |
+| `npm test` | Runs the unit tests |
 
 ## Project structure
 
@@ -89,7 +98,7 @@ Queries run for real. An `INSERT`, `DELETE` or `DROP` changes your data, and the
 server.js              Proxy server: /status, /proxy, /test-db and /query-db
 src/App.jsx            App state, request sending and local storage
 src/components/        Header, sidebar, API tester and database tester
-src/utils/             URL parameter and GraphQL variable helpers
+src/utils/             Request sending, response tests, destructive query check, and URL, GraphQL and Redis helpers
 vite.config.js         Web app dev server settings
 ```
 

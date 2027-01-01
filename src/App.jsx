@@ -2,8 +2,13 @@ import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import ApiTester from './components/ApiTester';
+import CollectionRunner from './components/CollectionRunner';
 import DbTester from './components/DbTester';
 import { sendRequest } from './utils/sendRequest';
+import { runResponseTests } from './utils/responseTests';
+import { useCollectionRunner } from './utils/useCollectionRunner';
+import ConfirmQueryDialog from './components/ConfirmQueryDialog';
+import { findDestructiveOperations } from './utils/destructiveQuery';
 import { parseQueryParams, buildUrlWithParams } from './utils/urlParams';
 
 function App() {
@@ -18,6 +23,9 @@ function App() {
   // GraphQL Specific States
   const [graphqlQuery, setGraphqlQuery] = useState('query GetTodo {\n  todo(id: 1) {\n    id\n    title\n    completed\n  }\n}');
   const [graphqlVariables, setGraphqlVariables] = useState('{\n  "id": 1\n}');
+
+  // Checks run against the response, saved with the request
+  const [tests, setTests] = useState([]);
 
   // Environment Variable Profiles States
   // Environment Variable Profiles States
@@ -59,14 +67,16 @@ function App() {
     }
     return [];
   });
+  const [loadedCollectionId, setLoadedCollectionId] = useState(null); // saved request open in the editor
 
   // UI Tabs
-  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'headers', 'body'
-  const [activeResTab, setActiveResTab] = useState('body'); // 'body', 'headers'
+  const [activeReqTab, setActiveReqTab] = useState('headers'); // 'params', 'headers', 'body', 'tests'
+  const [activeResTab, setActiveResTab] = useState('body'); // 'body', 'headers', 'tests'
 
   // Response & Loading States
   const [isLoading, setIsLoading] = useState(false);
   const [response, setResponse] = useState(null);
+  const [testResults, setTestResults] = useState([]);
   const [error, setError] = useState(null);
 
   // Cloud Database Tester States
@@ -84,6 +94,7 @@ function App() {
   const [dbQueryResult, setDbQueryResult] = useState(null);
   const [dbQueryLoading, setDbQueryLoading] = useState(false);
   const [dbQueryError, setDbQueryError] = useState(null);
+  const [pendingQuery, setPendingQuery] = useState(null); // { payload, operations } awaiting confirmation
 
   const [theme, setTheme] = useState(localStorage.getItem('webpostman_theme') || 'dark');
 
@@ -143,6 +154,9 @@ function App() {
 
   // Load request details
   const loadRequest = (item) => {
+    setShowRunner(false);
+    setLoadedCollectionId(collections.some(saved => saved.id === item.id) ? item.id : null);
+    setTests(Array.isArray(item.tests) ? item.tests : []);
     setMethod(item.method);
     setUrl(item.url);
     if (item.headers) {
@@ -237,6 +251,13 @@ function App() {
     const updatedCollections = [newItem, ...collections];
     setCollections(updatedCollections);
     localStorage.setItem('webpostman_collections', JSON.stringify(updatedCollections));
+    setLoadedCollectionId(newItem.id);
+  };
+
+  const updateRequestInCollection = (id, request) => {
+    const updatedCollections = collections.map(item => (item.id === id ? { ...item, ...request } : item));
+    setCollections(updatedCollections);
+    localStorage.setItem('webpostman_collections', JSON.stringify(updatedCollections));
   };
 
   const deleteRequestFromCollection = (id) => {
@@ -280,7 +301,26 @@ function App() {
     requestBody,
     bodyType,
     graphqlQuery,
-    graphqlVariables
+    graphqlVariables,
+    tests
+  };
+
+  // Collection Runner
+  const runner = useCollectionRunner({
+    send: (request, signal) => sendRequest(request, { resolveEnvVars, proxyEnabled, signal }),
+    resolveEnvVars
+  });
+  const [showRunner, setShowRunner] = useState(false);
+
+  // Collections list the newest first. Run the oldest first, in the order they were saved.
+  const runCollection = (requests) => {
+    setShowRunner(true);
+    runner.run([...requests].reverse());
+  };
+
+  const runCollectionAgain = () => {
+    const ids = new Set(runner.report.results.map(r => r.request.id));
+    runCollection(collections.filter(item => ids.has(item.id)));
   };
 
   // Execute API Request
@@ -290,7 +330,9 @@ function App() {
     setResponse(null);
 
     try {
-      setResponse(await sendRequest(currentRequestState, { resolveEnvVars, proxyEnabled }));
+      const data = await sendRequest(currentRequestState, { resolveEnvVars, proxyEnabled });
+      setTestResults(runResponseTests(tests, data, resolveEnvVars));
+      setResponse(data);
       addToHistory(currentRequestState);
     } catch (err) {
       setError(err.message);
@@ -350,43 +392,14 @@ function App() {
     }
   };
 
-  // Run Custom Database Query console
-  const handleRunQuery = async () => {
-    const resolvedConn = resolveEnvVars(dbConnectionString);
-
+  // Send a prepared query to the proxy server
+  const executeQuery = async (payload) => {
+    setPendingQuery(null);
     setDbQueryLoading(true);
     setDbQueryError(null);
     setDbQueryResult(null);
 
     try {
-      let queryPayload;
-      if (dbProvider === 'mongodb') {
-        let filterObj = {};
-        try {
-          filterObj = JSON.parse(resolveEnvVars(mongoQuery.filter) || '{}');
-        } catch (e) {
-          throw new Error('Invalid JSON filter formatting in MongoDB Query inputs.');
-        }
-        queryPayload = {
-          collection: resolveEnvVars(mongoQuery.collection),
-          action: mongoQuery.action,
-          filter: filterObj,
-          limit: parseInt(mongoQuery.limit) || 10
-        };
-      } else {
-        queryPayload = resolveEnvVars(dbQueryString);
-      }
-
-      const payload = {
-        provider: dbProvider,
-        connectionString: resolvedConn,
-        query: queryPayload
-      };
-
-      if (dbProvider === 'firestore') {
-        payload.firebaseConfig = firebaseConfig;
-      }
-
       const res = await fetch('http://localhost:3010/query-db', {
         method: 'POST',
         headers: {
@@ -405,6 +418,46 @@ function App() {
       setDbQueryError(err.message || 'Error running database query');
     } finally {
       setDbQueryLoading(false);
+    }
+  };
+
+  // Run Custom Database Query console. A destructive query waits in
+  // pendingQuery until it is confirmed, then runs exactly as it was shown.
+  const handleRunQuery = () => {
+    let query;
+    if (dbProvider === 'mongodb') {
+      let filter;
+      try {
+        filter = JSON.parse(resolveEnvVars(mongoQuery.filter) || '{}');
+      } catch {
+        setDbQueryResult(null);
+        setDbQueryError('Invalid JSON filter formatting in MongoDB Query inputs.');
+        return;
+      }
+      query = {
+        collection: resolveEnvVars(mongoQuery.collection),
+        action: mongoQuery.action,
+        filter,
+        limit: parseInt(mongoQuery.limit) || 10
+      };
+    } else {
+      query = resolveEnvVars(dbQueryString);
+    }
+
+    const payload = {
+      provider: dbProvider,
+      connectionString: resolveEnvVars(dbConnectionString),
+      query
+    };
+    if (dbProvider === 'firestore') {
+      payload.firebaseConfig = firebaseConfig;
+    }
+
+    const operations = findDestructiveOperations(dbProvider, query);
+    if (operations.length > 0) {
+      setPendingQuery({ payload, operations });
+    } else {
+      executeQuery(payload);
     }
   };
 
@@ -435,6 +488,11 @@ function App() {
             loadRequest={loadRequest}
             collections={collections}
             saveRequestToCollection={saveRequestToCollection}
+            updateRequestInCollection={updateRequestInCollection}
+            loadedCollectionId={loadedCollectionId}
+            runCollection={runCollection}
+            runReport={runner.report}
+            showRunReport={showRunner ? null : () => setShowRunner(true)}
             deleteRequestFromCollection={deleteRequestFromCollection}
             currentRequestState={currentRequestState}
             importData={importData}
@@ -442,7 +500,13 @@ function App() {
           />
 
           {/* Work Area */}
-          <ApiTester
+          {showRunner && runner.report ? <CollectionRunner
+            report={runner.report}
+            onRunAgain={runCollectionAgain}
+            onStop={runner.stop}
+            onClose={runner.close}
+            onOpenRequest={(request) => loadRequest(collections.find(item => item.id === request.id) || request)}
+          /> : <ApiTester
             method={method}
             setMethod={setMethod}
             url={url}
@@ -463,6 +527,9 @@ function App() {
             setGraphqlQuery={setGraphqlQuery}
             graphqlVariables={graphqlVariables}
             setGraphqlVariables={setGraphqlVariables}
+            tests={tests}
+            setTests={setTests}
+            testResults={testResults}
             activeReqTab={activeReqTab}
             setActiveReqTab={setActiveReqTab}
             activeResTab={activeResTab}
@@ -473,7 +540,7 @@ function App() {
             handleSendRequest={handleSendRequest}
             parseUrlParams={parseUrlParams}
             resolveEnvVars={resolveEnvVars}
-          />
+          />}
         </div>
       ) : (
         <DbTester
@@ -497,6 +564,15 @@ function App() {
           dbQueryLoading={dbQueryLoading}
           dbQueryError={dbQueryError}
           handleRunQuery={handleRunQuery}
+        />
+      )}
+
+      {pendingQuery && (
+        <ConfirmQueryDialog
+          operations={pendingQuery.operations}
+          query={pendingQuery.payload.query}
+          onConfirm={() => executeQuery(pendingQuery.payload)}
+          onCancel={() => setPendingQuery(null)}
         />
       )}
     </div>

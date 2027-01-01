@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Code, LoaderCircle } from 'lucide-react';
 import KeyValueTable from './KeyValueTable';
+import TestsEditor from './TestsEditor';
 import ResponsePanel from './ResponsePanel';
 import SnippetsDialog from './SnippetsDialog';
 import Tabs from './ui/Tabs';
@@ -36,6 +37,9 @@ function ApiTester({
   setGraphqlQuery,
   graphqlVariables,
   setGraphqlVariables,
+  tests,
+  setTests,
+  testResults,
   activeReqTab,
   setActiveReqTab,
   activeResTab,
@@ -131,7 +135,8 @@ function ApiTester({
   const requestTabs = [
     { id: 'params', label: 'Params', count: queryParams.filter((q) => q.key).length },
     { id: 'headers', label: 'Headers', count: headers.filter((h) => h.key).length },
-    ...(hasBody ? [{ id: 'body', label: 'Body' }] : [])
+    ...(hasBody ? [{ id: 'body', label: 'Body' }] : []),
+    { id: 'tests', label: 'Tests', count: tests.filter((t) => t.active).length }
   ];
 
   return (
@@ -209,6 +214,12 @@ function ApiTester({
             </div>
           )}
 
+          {activeReqTab === 'tests' && (
+            <div className="pane-body is-padded">
+              <TestsEditor tests={tests} setTests={setTests} />
+            </div>
+          )}
+
           {activeReqTab === 'body' && hasBody && (
             <div className="pane-body is-padded is-flex stack">
               <div>
@@ -261,6 +272,7 @@ function ApiTester({
 
         <ResponsePanel
           response={response}
+          testResults={testResults}
           error={error}
           isLoading={isLoading}
           activeTab={activeResTab}

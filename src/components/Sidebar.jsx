@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2, Search, Download, Upload, Plus } from 'lucide-react';
+import { Trash2, Search, Download, Upload, Plus, Play, ListChecks, Save } from 'lucide-react';
 import Tabs from './ui/Tabs';
 import Dialog from './ui/Dialog';
 
@@ -15,6 +15,11 @@ function Sidebar({
   loadRequest,
   collections,
   saveRequestToCollection,
+  updateRequestInCollection,
+  loadedCollectionId,
+  runCollection,
+  runReport,
+  showRunReport,
   deleteRequestFromCollection,
   currentRequestState,
   importData,
@@ -119,6 +124,31 @@ function Sidebar({
         )
       )}
 
+      {activeTab === 'collections' && (filteredCollections.length > 0 || runReport) && (
+        <div className="run-bar">
+          {filteredCollections.length > 0 && (
+            <button
+              type="button"
+              onClick={() => runCollection(filteredCollections)}
+              disabled={Boolean(runReport?.running)}
+              className="btn btn-sm"
+              title="Send these requests one by one and check their tests"
+            >
+              <Play />
+              {runReport?.running
+                ? 'Running'
+                : `${searchQuery ? 'Run matching' : 'Run all'} (${filteredCollections.length})`}
+            </button>
+          )}
+          {runReport && showRunReport && (
+            <button type="button" onClick={showRunReport} className="btn btn-quiet btn-sm">
+              <ListChecks />
+              View report
+            </button>
+          )}
+        </div>
+      )}
+
       {activeTab === 'collections' && (
         filteredCollections.length === 0 ? (
           <div className="empty">
@@ -127,7 +157,7 @@ function Sidebar({
         ) : (
           <ul className="sidebar-list">
             {filteredCollections.map((item) => (
-              <li key={item.id} className="row">
+              <li key={item.id} className={`row ${item.id === loadedCollectionId ? 'is-active' : ''}`}>
                 <button type="button" className="row-main" onClick={() => loadRequest(item)} title={item.url}>
                   <span className={`method method-${item.method}`}>{item.method}</span>
                   <span className="row-text">
@@ -136,6 +166,17 @@ function Sidebar({
                   </span>
                 </button>
                 <span className="row-actions">
+                  {item.id === loadedCollectionId && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet btn-icon btn-sm"
+                      onClick={() => updateRequestInCollection(item.id, currentRequestState)}
+                      title="Save changes to this request"
+                      aria-label={`Save changes to ${item.name}`}
+                    >
+                      <Save />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-quiet btn-icon btn-sm is-danger"
@@ -179,7 +220,7 @@ function Sidebar({
                 value={requestName}
                 onChange={(e) => setRequestName(e.target.value)}
                 className="input"
-                autoFocus
+                data-autofocus
                 required
               />
               <span className="field-hint mono">{currentRequestState.method} {currentRequestState.url}</span>

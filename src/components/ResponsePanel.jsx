@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle } from 'lucide-react';
 import Tabs from './ui/Tabs';
 import Segmented from './ui/Segmented';
 import CopyButton from './ui/CopyButton';
+import TestResults from './TestResults';
 import JsonTree from './JsonTree';
 
 const statusClass = (status) => {
@@ -42,8 +43,9 @@ function ResponseBody({ response }) {
   );
 }
 
-function ResponsePanel({ response, error, isLoading, activeTab, setActiveTab }) {
+function ResponsePanel({ response, testResults, error, isLoading, activeTab, setActiveTab }) {
   const headers = Object.entries(response?.headers || {});
+  const passedCount = testResults.filter((t) => t.passed).length;
   const showResponse = response && !isLoading && !error;
 
   return (
@@ -55,7 +57,13 @@ function ResponsePanel({ response, error, isLoading, activeTab, setActiveTab }) 
               label="Response"
               items={[
                 { id: 'body', label: 'Response' },
-                { id: 'headers', label: 'Headers', count: headers.length }
+                { id: 'headers', label: 'Headers', count: headers.length },
+                {
+                  id: 'tests',
+                  label: 'Tests',
+                  note: testResults.length > 0 && `${passedCount}/${testResults.length}`,
+                  tone: passedCount === testResults.length ? 'is-good' : 'is-bad'
+                }
               ]}
               value={activeTab}
               onChange={setActiveTab}
@@ -100,6 +108,19 @@ function ResponsePanel({ response, error, isLoading, activeTab, setActiveTab }) 
       )}
 
       {showResponse && activeTab === 'body' && <ResponseBody response={response} />}
+
+      {showResponse && activeTab === 'tests' && (
+        testResults.length > 0 ? (
+          <div className="pane-body is-padded">
+            <TestResults results={testResults} />
+          </div>
+        ) : (
+          <div className="empty">
+            <strong>No tests ran</strong>
+            Add some in the request&apos;s Tests tab, then press Send.
+          </div>
+        )
+      )}
 
       {showResponse && activeTab === 'headers' && (
         <>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-// A modal dialog. Render it only while it is open; Escape and the close button call onClose.
+// A modal dialog. An element marked data-autofocus gets the focus first. Render it only while it is open; Escape and the close button call onClose.
 function Dialog({ title, onClose, footer, small = false, children }) {
   const ref = useRef(null);
   const titleId = useId();
@@ -9,6 +9,7 @@ function Dialog({ title, onClose, footer, small = false, children }) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog.open) dialog.showModal();
+    dialog.querySelector('[data-autofocus]')?.focus();
     return () => dialog.close();
   }, []);
 
