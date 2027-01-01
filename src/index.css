@@ -508,6 +508,7 @@ body {
 /* Tabs */
 .tabs-header {
   display: flex;
+  overflow-x: auto;
   background: rgba(2, 6, 23, 0.4);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
@@ -598,6 +599,21 @@ body {
 .btn-add-row:hover {
   background: rgba(16, 185, 129, 0.1);
   color: #6EE7B7;
+}
+
+/* cURL Import */
+.import-warnings {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  color: #F59E0B;
+}
+
+.import-warnings ul {
+  margin: 0.35rem 0 0 1.1rem;
 }
 
 /* Form-data Body */
@@ -1907,6 +1923,10 @@ body {
 .light-mode .tabs-header {
   background: rgba(0, 0, 0, 0.02);
   border-bottom: 1px solid var(--border-primary);
+}
+
+.light-mode .radio-label {
+  color: #475569;
 }
 
 .light-mode .tab-btn {

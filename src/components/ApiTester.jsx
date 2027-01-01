@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Send, Loader2, Copy, Check, ShieldAlert, Code } from 'lucide-react';
+import { Send, Loader2, Copy, Check, ShieldAlert, Code, Terminal, X } from 'lucide-react';
 import AuthForm from './AuthForm';
+import CurlImport from './CurlImport';
 import FormDataTable from './FormDataTable';
 import KeyValueTable from './KeyValueTable';
 import { AUTH_TYPES } from '../utils/auth';
 import TestsEditor from './TestsEditor';
 import TestResults from './TestResults';
 import { parseGraphqlVariables } from '../utils/graphql';
+import { looksLikeCurl, parseCurl } from '../utils/curl';
 import { generateSnippets } from '../utils/snippets';
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'];
@@ -84,6 +86,9 @@ function ApiTester({
   setFormData,
   auth,
   setAuth,
+  importCurlRequest,
+  importWarnings,
+  setImportWarnings,
   currentRequestState,
   graphqlQuery,
   setGraphqlQuery,
@@ -108,6 +113,24 @@ function ApiTester({
   const [snippetTab, setSnippetTab] = useState('fetch'); // 'fetch' | 'axios' | 'python' | 'curl'
   const [jsonExplorerActive, setJsonExplorerActive] = useState(false);
   const [previewTab, setPreviewTab] = useState('raw'); // 'raw' | 'preview'
+
+  const [curlText, setCurlText] = useState(null); // text in the cURL import window, null when closed
+
+  const handleCurlImport = (result) => {
+    importCurlRequest(result);
+    setCurlText(null);
+  };
+
+  const handleUrlPaste = (e) => {
+    const text = e.clipboardData.getData('text');
+    if (!looksLikeCurl(text)) return;
+    e.preventDefault();
+    try {
+      handleCurlImport(parseCurl(text));
+    } catch {
+      setCurlText(text); // the import window shows what is wrong
+    }
+  };
 
   const triggerCopy = (text) => {
     navigator.clipboard.writeText(text);
@@ -150,9 +173,20 @@ function ApiTester({
             setUrl(e.target.value);
             parseUrlParams(e.target.value);
           }}
-          placeholder="Enter request URL (e.g. {{base_url}}/todos/1)"
+          onPaste={handleUrlPaste}
+          placeholder="Enter request URL or paste a cURL command"
           className="url-input input-field mono-font"
         />
+
+        <button
+          onClick={() => setCurlText('')}
+          className="btn-toggle-proxy"
+          style={{ padding: '0.55rem 0.85rem' }}
+          title="Fill in the request from a cURL command"
+        >
+          <Terminal style={{ width: '0.9rem', height: '0.9rem' }} />
+          <span>Import cURL</span>
+        </button>
 
         {/* Code Snippets Button */}
         <button
@@ -183,6 +217,24 @@ function ApiTester({
           )}
         </button>
       </div>
+
+      {curlText !== null && (
+        <CurlImport initialText={curlText} onImport={handleCurlImport} onClose={() => setCurlText(null)} />
+      )}
+
+      {importWarnings.length > 0 && (
+        <div className="glass-panel import-warnings" role="status">
+          <div>
+            <strong>Imported, but check this before sending:</strong>
+            <ul>
+              {importWarnings.map((warning, i) => <li key={i}>{warning}</li>)}
+            </ul>
+          </div>
+          <button type="button" onClick={() => setImportWarnings([])} className="btn-remove-row" aria-label="Dismiss">
+            <X style={{ width: '1rem', height: '1rem' }} />
+          </button>
+        </div>
+      )}
 
       {/* Code Snippets Drawer */}
       {showCodeSnippets && (

@@ -42,6 +42,7 @@ Without the proxy server, the web app still loads, but the database tester does 
 - Send GET, POST, PUT, DELETE, PATCH, HEAD and OPTIONS requests with custom headers and query parameters.
 - Send JSON, raw text, GraphQL or form-data bodies (POST, PUT, PATCH and DELETE only). Form-data fields can be text or files, up to 100 MB in total through the proxy.
 - See the response status, time, size, headers and body. JSON can be browsed as a tree, and HTML can be previewed.
+- Paste a cURL command into the URL box, or click **Import cURL**, to fill in the whole request. Commands copied from a browser's network tab work, and files have to be chosen again.
 - Add a Bearer token, a username and password (Basic auth) or an API key in the **Auth** tab, without writing the header yourself.
 - Copy the request as `fetch`, Axios, Python or cURL code.
 - Add tests to a request in its **Tests** tab: check the status code, a JSON value (such as `data.items[0].id`), the body text, a header or the response time. They run every time you click **Send** and are saved with the request.
@@ -100,7 +101,7 @@ Other writes, such as `INSERT`, `UPDATE ... WHERE` and Redis `SET`, run straight
 server.js              Proxy server: /status, /proxy, /test-db and /query-db
 src/App.jsx            App state, request sending and local storage
 src/components/        Header, sidebar, API tester and database tester
-src/utils/             Request sending, auth, code snippets, response tests, destructive query check, and URL, GraphQL and Redis helpers
+src/utils/             Request sending, auth, cURL import, code snippets, response tests, destructive query check, and URL, GraphQL and Redis helpers
 vite.config.js         Web app dev server settings
 ```
 
