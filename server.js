@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import express from 'express';
 import cors from 'cors';
 import { MongoClient } from 'mongodb';
@@ -7,8 +8,29 @@ import { createClient } from 'redis';
 
 const app = express();
 const PORT = process.env.PORT || 3010;
+const HOST = '127.0.0.1';
 
-app.use(cors());
+// The app's own origin. Keep the port in sync with vite.config.js.
+const ALLOWED_ORIGINS = ['http://localhost:3049', 'http://127.0.0.1:3049'];
+
+// Refuse other origins before doing any work. CORS headers alone only hide the
+// response from the calling page, the request itself would still run.
+// Browsers may omit Origin on GET but always send it on POST.
+app.use((req, res, next) => {
+  const { origin } = req.headers;
+  const isAllowed = origin
+    ? ALLOWED_ORIGINS.includes(origin)
+    : req.method === 'GET' || req.method === 'HEAD';
+
+  if (!isAllowed) {
+    return res.status(403).json({
+      error: 'Forbidden',
+      message: 'This server only accepts requests from the API Tester app.'
+    });
+  }
+  next();
+});
+app.use(cors({ origin: ALLOWED_ORIGINS }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -41,20 +63,61 @@ function isBlockedUrl(urlString) {
   }
 }
 
+const MAX_REDIRECTS = 20;
+
+class BlockedUrlError extends Error {}
+
+// fetch() that runs the SSRF check on the first URL and on every redirect.
+// Redirects are followed by hand, with the same rules fetch() itself applies.
+async function safeFetch(urlString, options) {
+  let url = urlString;
+  let { method, body } = options;
+  const headers = new Headers(options.headers);
+
+  for (let redirects = 0; ; redirects++) {
+    if (isBlockedUrl(url)) throw new BlockedUrlError();
+
+    const response = await fetch(url, { ...options, method, headers, body, redirect: 'manual' });
+    const location = response.headers.get('location');
+    if (![301, 302, 303, 307, 308].includes(response.status) || !location) {
+      return response;
+    }
+
+    await response.body?.cancel();
+    if (redirects >= MAX_REDIRECTS) throw new Error('Too many redirects');
+
+    // Header values are decoded as latin1, but servers send UTF-8 paths
+    const nextUrl = new URL(Buffer.from(location, 'latin1').toString('utf8'), url);
+    if (!['http:', 'https:'].includes(nextUrl.protocol)) {
+      throw new Error(`Redirect to unsupported protocol ${nextUrl.protocol}`);
+    }
+
+    const upperMethod = method.toUpperCase();
+    if (
+      ([301, 302].includes(response.status) && upperMethod === 'POST') ||
+      (response.status === 303 && !['GET', 'HEAD'].includes(upperMethod))
+    ) {
+      method = 'GET';
+      body = undefined;
+      ['content-encoding', 'content-language', 'content-location', 'content-type', 'content-length']
+        .forEach(name => headers.delete(name));
+    }
+
+    // Never forward credentials to a different origin
+    if (nextUrl.origin !== new URL(url).origin) {
+      ['authorization', 'proxy-authorization', 'cookie', 'host'].forEach(name => headers.delete(name));
+    }
+
+    url = nextUrl.href;
+  }
+}
+
 // Proxy endpoint
 app.post('/proxy', async (req, res) => {
   const { url, method, headers, body } = req.body;
 
   if (!url) {
     return res.status(400).json({ error: 'Target URL is required' });
-  }
-
-  // SSRF Protection
-  if (isBlockedUrl(url)) {
-    return res.status(400).json({
-      error: 'SSRF Protection',
-      message: 'Access to cloud metadata and internal hostnames is blocked for security reasons.'
-    });
   }
 
   // Setup abort controller for timeout (15s)
@@ -75,7 +138,7 @@ app.post('/proxy', async (req, res) => {
     const startTime = Date.now();
     let response;
     try {
-      response = await fetch(url, fetchOptions);
+      response = await safeFetch(url, fetchOptions);
     } finally {
       clearTimeout(timeoutId);
     }
@@ -115,6 +178,13 @@ app.post('/proxy', async (req, res) => {
     });
 
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return res.status(400).json({
+        error: 'SSRF Protection',
+        message: 'Access to cloud metadata and internal hostnames is blocked for security reasons.'
+      });
+    }
+
     if (error.name === 'AbortError') {
       return res.status(504).json({
         error: 'Gateway Timeout',
@@ -561,7 +631,7 @@ app.post('/query-db', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`CORS Proxy Server running on http://localhost:${PORT}`);
 });
 
